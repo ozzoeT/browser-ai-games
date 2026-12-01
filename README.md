@@ -8,6 +8,7 @@ Racing, fighting, strategy, parkour, motorbike stunts, medieval battles, adventu
 
 | Game | Genre | Players | Path |
 |---|---|---|---|
+| Bonk Royale | 3D party brawler battle royale: toy warriors with rubber weapons, mouse-drawn swings (side, overhead, thrust), shrinking arena | 1 (vs 7 bots) | [`bonk-royale/`](bonk-royale/) |
 | Afterglow GP | 3D city circuit racing, split-screen | 1–2 | [`city-drive/`](city-drive/) |
 | Dino Frenzy | Arcade dinosaur race | 1–2 | [`dino-frenzy/`](dino-frenzy/) |
 | Fight! | 3D fighting game | 1–2 | [`fight/`](fight/) |
