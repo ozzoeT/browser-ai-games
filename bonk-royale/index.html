@@ -62,6 +62,8 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 #mePct{font-size:56px;line-height:1;color:#fff;-webkit-text-stroke:3px var(--ink);text-shadow:0 5px 0 var(--ink);transition:color .2s}
 #meName{font-size:18px;color:#fff;-webkit-text-stroke:1.5px var(--ink)}
 #guard{width:170px;height:12px;border:3px solid var(--ink);border-radius:8px;background:#2a1a3399;margin:4px auto 0;overflow:hidden}
+#warnTip{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);white-space:nowrap;background:#ff3b4e;color:#fff;border:3px solid var(--ink);border-radius:12px;padding:2px 10px;font-weight:900;font-size:14px;opacity:0;transition:opacity .4s;margin-bottom:6px}
+#warnTip.on{opacity:1}
 #guard i{display:block;height:100%;width:100%;background:linear-gradient(#9fe2ff,#4fb3ff)}
 #center{position:absolute;left:0;right:0;top:28%;text-align:center;font-size:min(110px,16vw);color:#ffd23f;-webkit-text-stroke:4px var(--ink);text-shadow:0 8px 0 var(--ink);
  transform-origin:center;pointer-events:none}
@@ -137,7 +139,7 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
  <div id="feed"></div>
  <div id="center" class="tt"></div><div id="sub" class="tt"></div>
  <div id="hint"></div>
- <div id="me"><div id="meName" class="tt"></div><div id="mePct" class="tt">0%</div><div id="guard"><i></i></div></div>
+ <div id="me"><div id="warnTip">Careful: you'll fly really far now!</div><div id="meName" class="tt"></div><div id="mePct" class="tt">0%</div><div id="guard"><i></i></div></div>
 </div>
 <div id="touch" class="hide"><div id="stick"><i></i></div>
  <div class="tb" id="tBlock">🛡️</div><div class="tb" id="tJump">⤴️</div><div class="tb" id="tDash">💨</div>
@@ -1028,7 +1030,8 @@ function impact(att,tgt,pos,vt,sp){
   if(att.isPlayer||tgt.isPlayer)shake(.12);
   return;}
  const dmg=Math.round(3+9.5*pw);
- tgt.pct=Math.min(999,tgt.pct+dmg);tgt.lastHit=att;tgt.lastHitT=G.time;
+ const pct0=tgt.pct;tgt.pct=Math.min(999,tgt.pct+dmg);
+ if(tgt.isPlayer&&pct0<100&&tgt.pct>=100){const w=$('warnTip');w.classList.add('on');clearTimeout(w._t);w._t=setTimeout(()=>w.classList.remove('on'),3000);}tgt.lastHit=att;tgt.lastHitT=G.time;
  let K=(2+4.3*pw)*(1+tgt.pct/88)/tgt.D.weight,up;
  if(sp.kind==='over'){K*=.5;up=.22*K+1.5;tgt.squash=.42;tgt.sqV=-2;}
  else if(sp.kind==='thrust'){up=.2*K+1;}
