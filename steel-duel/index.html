@@ -816,8 +816,18 @@ function mouseQuat(out) {
 // phone: device orientation (earth frame) -> three frame, yaw-calibrated so that "top of the phone toward the screen" = forward
 const PH = { q: new Q(), has: false, yaw: new Q(), e2t: new Q().setFromAxisAngle(new V3(1, 0, 0), -PI / 2), last: 0, cal: false, eul: new THREE.Euler() };
 function phoneOrient(a, b, g) { PH.eul.set(b * PI / 180, g * PI / 180, a * PI / 180, 'ZXY'); PH.q.setFromEuler(PH.eul); PH.has = true; PH.last = performance.now(); }
-function phoneCalibrate() { const d = new V3(0, 1, 0).applyQuaternion(PH.q); const h = Math.atan2(d.x, d.y); PH.yaw.setFromAxisAngle(new V3(0, 0, 1), h); PH.cal = true; }
+function phoneCalibrate() { const d = new V3(0, 1, 0).applyQuaternion(PH.q); const h = Math.atan2(d.x, d.y); PH.yaw.setFromAxisAngle(new V3(0, 0, 1), h); PH.cal = true; PH.avg = 0; }
 function phoneQuat(out) { return out.copy(PH.e2t).multiply(PH.yaw).multiply(PH.q); }
+// gyro heading drifts over time: when the blade points roughly forward, slowly pull its average heading back to the centre.
+// Deliberate poses (high guard, wide side blocks) fall outside the window and are left alone.
+PH.avg = 0; const _rz = new Q();
+function phoneDrift(dir, rdt) {
+  if (Math.abs(dir.y) > .7) return;
+  const h = Math.atan2(dir.x, -dir.z); if (Math.abs(h) > .6) return;
+  PH.avg = lerp(PH.avg, h, damp(.25, rdt));
+  const ex = Math.sign(PH.avg) * Math.max(0, Math.abs(PH.avg) - .1); if (!ex) return;
+  _rz.setFromAxisAngle(_z.set(0, 0, 1), ex * rdt / 8); PH.yaw.premultiply(_rz);
+}
 
 function updateSword(rdt) {
   const useP = G.input === 'phone' && PH.has && PH.cal;
@@ -830,6 +840,7 @@ function updateSword(rdt) {
   // recoil spring after clashes
   SW.recoilV.addScaledVector(SW.recoil, -260 * rdt); SW.recoilV.multiplyScalar(Math.exp(-16 * rdt)); SW.recoil.addScaledVector(SW.recoilV, rdt);
   const dir = _v.set(0, 1, 0).applyQuaternion(SW.q);
+  if (useP && G.mode === 'fight') phoneDrift(dir, rdt);
   // the phone gives only its tilt, not where the arm is: infer the arm from the tilt.
   // Blade across (phone held sideways) = high guard: the hand rises above the eyes' line of sight
   // and the blade spans the middle, right where the overhead cleaver comes down.

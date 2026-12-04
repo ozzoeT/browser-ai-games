@@ -128,7 +128,7 @@ function onData(d) {
   else if (d.t === 'block') { vib([25, 20, 25]); setHp(d.hp); }
   else if (d.t === 'parry') { vib([40, 30, 60]); flashB('hit'); }
   else if (d.t === 'hurt') { vib(220); flashB('hurt'); setHp(d.hp); }
-  else if (d.t === 'round') { setHp(d.hp); $('game').classList.remove('hide'); $('fight').classList.add('hide'); msg('Round <b>' + d.r + '</b>. Swing to slash, block the robot\'s attacks.'); }
+  else if (d.t === 'round') { setHp(d.hp); $('game').classList.remove('hide'); $('fight').classList.add('hide'); msg('Round <b>' + d.r + '</b>. Swing to slash, block the robot\'s attacks.<br><small>Blade off centre? Point at the screen and <b>tap the katana</b>.</small>'); }
   else if (d.t === 'ko') { vib([60, 40, 60, 40, 200]); msg('<b>K.O.!</b>'); }
   else if (d.t === 'lost') { vib([300, 100, 300]); msg('Defeated. Tap <b>Fight!</b> to retry.'); $('fight').classList.remove('hide'); }
 }
@@ -148,6 +148,8 @@ async function start() {
 }
 $('main').onclick = start;
 $('cal').onclick = calibrate;
+// quick recentre mid-fight: tap the katana, no countdown
+$('hilt').onclick = () => { if (S.cal && S.o && S.conn && S.conn.open) { sendCtl('cal', ['calok'], { o: S.o }); vib(60); } };
 $('fight').onclick = () => { if (S.conn && S.conn.open) { sendCtl('start', ['round']); vib(30); msg('Starting&hellip;'); } };
 function noSensorsMsg() {
   if (navigator.brave) return 'Brave is blocking the motion sensors (it does not show a pop&#8209;up). Tap the <b>icon left of the address</b> &rarr; <b>Site settings</b> &rarr; <b>Motion sensors</b> &rarr; <b>Allow</b>, then reload. Or open this page in Chrome.';
