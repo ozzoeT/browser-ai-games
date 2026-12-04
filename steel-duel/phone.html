@@ -123,7 +123,7 @@ function onData(d) {
 function setHp(h) { if (h != null) $('hp').style.width = Math.max(0, h) + '%'; }
 function flashB(c) { document.body.classList.remove('hit', 'hurt'); void document.body.offsetWidth; document.body.classList.add(c); }
 function calibrate() {
-  if (!S.got) { msg('No motion data yet. Allow the motion sensors (reload and tap Connect again).'); askSensors(); return; }
+  if (!S.got) { msg(noSensorsMsg()); askSensors(); return; }
   let n = 3; const el = $('count'); el.classList.remove('hide'); el.textContent = n; vib(20);
   const iv = setInterval(() => { n--; if (n > 0) { el.textContent = n; vib(20); return; } clearInterval(iv); el.classList.add('hide');
     if (S.o && S.conn && S.conn.open) sendCtl('cal', ['calok'], { o: S.o }); vib(120); }, 700);
@@ -137,7 +137,12 @@ async function start() {
 $('main').onclick = start;
 $('cal').onclick = calibrate;
 $('fight').onclick = () => { if (S.conn && S.conn.open) { sendCtl('start', ['round']); vib(30); msg('Starting&hellip;'); } };
-setTimeout(() => { if (S.sens && !S.got) msg('This device does not send motion data. Use a phone with a gyroscope.'); }, 4000);
+function noSensorsMsg() {
+  if (navigator.brave) return 'Brave is blocking the motion sensors (it does not show a pop&#8209;up). Tap the <b>icon left of the address</b> &rarr; <b>Site settings</b> &rarr; <b>Motion sensors</b> &rarr; <b>Allow</b>, then reload. Or open this page in Chrome.';
+  if (/Android/i.test(navigator.userAgent)) return 'No motion data. Android does not show a pop&#8209;up: tap the <b>icon left of the address</b> &rarr; <b>Permissions / Site settings</b> &rarr; allow <b>Motion sensors</b>, then reload.';
+  return 'This device does not send motion data. Use a phone with a gyroscope.';
+}
+setTimeout(() => { if (S.sens && !S.got) msg(noSensorsMsg()); }, 4000);
 window.__phone = S;
 })();
 </script>

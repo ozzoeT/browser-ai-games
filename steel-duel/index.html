@@ -1138,7 +1138,7 @@ function updateIntro(rdt) {
     if (k >= 1) { R.rising = false; AU.thump(70, .5, .7); G.trauma = .3; } }
   beaconOn = R.rising || t < 3.2;
   if (!R.rising && R.state === 'off' && t > (R.rise === 0 && t < 1 ? .6 : 3.0)) { setRobotState(R, 'boot'); AU.whine(true); AU.hiss(); G.bootT = 0; }
-  if (R.state === 'boot') { R.power = clamp(R.st / .8, 0, 1) * (R.st < .9 ? (Math.random() < .5 ? .2 : 1) : 1); if (R.st > .5 && !R.beeped) { R.beeped = 1; AU.beep(520, .08); setTimeout(() => AU.beep(780, .1), 120); } }
+  if (R.state === 'boot') { R.st += rdt; R.power = clamp(R.st / .8, 0, 1) * (R.st < .9 ? (Math.random() < .5 ? .2 : 1) : 1); if (R.st > .5 && !R.beeped) { R.beeped = 1; AU.beep(520, .08); setTimeout(() => AU.beep(780, .1), 120); } }
   if (R.state === 'neutral' || (R.state === 'boot' && R.st > 2.1)) {
     beaconOn = false; G.mode = 'fight'; G.cine = null; document.body.classList.remove('cine'); banner('Fight', `Round ${G.round + 1} — ${R.rd.name}`); AU.clang(.8);
     if (R.state === 'boot') setRobotState(R, 'neutral'); R.nextT = 2.2; G.stats.t0 = G.stats.t0 || performance.now();
