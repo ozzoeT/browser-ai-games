@@ -99,10 +99,19 @@ function connect() {
   });
   p.on('error', e => { msg(e.type === 'peer-unavailable' ? 'The screen with code <b>' + S.code + '</b> was not found. Check the code on the computer.' : 'Link problem (' + e.type + '). Try again.'); $('main').disabled = false; $('main').textContent = 'Try again'; $('main').onclick = start; if (!QS.get('c')) $('codeBox').classList.remove('hide'); });
 }
+// one-shot commands travel on the same unreliable channel as the motion stream: resend until the screen answers
+const CTL = { id: 0, want: null, iv: 0 };
+function sendCtl(t, ack, extra) {
+  clearInterval(CTL.iv); const m = Object.assign({ t, id: ++CTL.id }, extra || {}); CTL.want = ack; let n = 0;
+  const go = () => { if (!CTL.want || ++n > 25 || !(S.conn && S.conn.open)) { clearInterval(CTL.iv); if (CTL.want && n > 25) msg('The screen is not answering. Move closer to the Wi&#8209;Fi or reload both pages.'); return; } try { S.conn.send(m); } catch (e) { } };
+  go(); CTL.iv = setInterval(go, 250);
+}
+function gotAck(t) { if (CTL.want && CTL.want.includes(t)) { CTL.want = null; clearInterval(CTL.iv); } }
 function onData(d) {
   if (!d || !d.t) return;
+  gotAck(d.t);
   if (d.t === 'busy') { msg('Another phone is already the katana for this screen.'); }
-  else if (d.t === 'calok') { S.cal = true; $('main').classList.add('hide'); $('cal').classList.remove('hide'); $('fight').classList.remove('hide'); msg('Ready. Tap <b>Fight!</b> or press Start on the computer. Swing for real!'); }
+  else if (d.t === 'calok') { S.cal = true; $('main').classList.add('hide'); $('cal').classList.remove('hide'); $('fight').classList.remove('hide'); msg('Ready. Tap <b>Fight!</b> or press Start on the computer. Swing for real!<br><small>If the blade on screen drifts sideways, point the phone at the screen again and tap <b>Recalibrate</b>.</small>'); }
   else if (d.t === 'hit') { vib(Math.min(70, 25 + (d.p || 0) * 2)); flashB('hit'); }
   else if (d.t === 'block') { vib([25, 20, 25]); }
   else if (d.t === 'parry') { vib([40, 30, 60]); flashB('hit'); }
@@ -117,7 +126,7 @@ function calibrate() {
   if (!S.got) { msg('No motion data yet. Allow the motion sensors (reload and tap Connect again).'); askSensors(); return; }
   let n = 3; const el = $('count'); el.classList.remove('hide'); el.textContent = n; vib(20);
   const iv = setInterval(() => { n--; if (n > 0) { el.textContent = n; vib(20); return; } clearInterval(iv); el.classList.add('hide');
-    if (S.o && S.conn && S.conn.open) { S.conn.send(S.o); S.conn.send({ t: 'cal' }); } vib(120); }, 700);
+    if (S.o && S.conn && S.conn.open) sendCtl('cal', ['calok'], { o: S.o }); vib(120); }, 700);
 }
 async function start() {
   if (!S.code) { S.code = $('codeIn').value.trim().toUpperCase(); if (S.code.length < 5) { msg('The code has 5 characters.'); return; } }
@@ -127,7 +136,7 @@ async function start() {
 }
 $('main').onclick = start;
 $('cal').onclick = calibrate;
-$('fight').onclick = () => { if (S.conn && S.conn.open) { S.conn.send({ t: 'start' }); vib(30); } };
+$('fight').onclick = () => { if (S.conn && S.conn.open) { sendCtl('start', ['round']); vib(30); msg('Starting&hellip;'); } };
 setTimeout(() => { if (S.sens && !S.got) msg('This device does not send motion data. Use a phone with a gyroscope.'); }, 4000);
 window.__phone = S;
 })();

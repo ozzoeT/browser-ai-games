@@ -1217,7 +1217,7 @@ function updateHUD(dt) {
 }
 
 // ---------- phone link (PeerJS) ----------
-const LINK = { peer: null, conn: null, code: '', status: '' };
+const LINK = { peer: null, conn: null, code: '', status: '', calId: null, startId: null };
 function setStatus(txt, cls) { const s = $('status'); s.textContent = txt; s.className = cls || ''; }
 function phoneSend(o) { try { if (LINK.conn && LINK.conn.open) LINK.conn.send(o); } catch (e) { } }
 function genCode() { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 5; i++) s += A[Math.random() * A.length | 0]; return s; }
@@ -1241,12 +1241,16 @@ function startLink() {
   p.on('connection', c => {
     if (LINK.conn && LINK.conn.open) { c.on('open', () => { c.send({ t: 'busy' }); setTimeout(() => c.close(), 300); }); return; }
     LINK.conn = c;
-    c.on('open', () => { G.input = 'phone'; PH.cal = false; setStatus('Phone connected. On the phone: point it at this screen and press Calibrate.', 'ok'); c.send({ t: 'hello', round: G.round + 1 }); });
+    c.on('open', () => { G.input = 'phone'; PH.cal = false; LINK.calId = LINK.startId = null; setStatus('Phone connected. On the phone: point it at this screen and press Calibrate.', 'ok'); c.send({ t: 'hello', round: G.round + 1 }); });
     c.on('data', d => {
       if (!d || typeof d !== 'object') return;
       if (d.t === 'o') phoneOrient(+d.a || 0, +d.b || 0, +d.g || 0);
-      else if (d.t === 'cal') { phoneCalibrate(); SW.init = false; setStatus('Phone calibrated. Press START (or tap Fight on the phone).', 'ok'); c.send({ t: 'calok' }); }
-      else if (d.t === 'start') { if (G.mode === 'menu' || G.mode === 'won' || G.mode === 'lostP') { AU.init(); G.input = 'phone'; newGame(G.mode === 'lostP' ? G.round : 0); } }
+      else if (d.t === 'cal') { // the phone resends commands until acknowledged: act once per id, always answer
+        if (d.id !== LINK.calId) { LINK.calId = d.id; if (d.o) phoneOrient(+d.o.a || 0, +d.o.b || 0, +d.o.g || 0); phoneCalibrate(); SW.init = false; setStatus('Phone calibrated. Press START (or tap Fight on the phone).', 'ok'); }
+        c.send({ t: 'calok' }); }
+      else if (d.t === 'start') {
+        if (d.id !== LINK.startId && (G.mode === 'menu' || G.mode === 'won' || G.mode === 'lostP')) { LINK.startId = d.id; AU.init(); G.input = 'phone'; newGame(G.mode === 'lostP' ? G.round : 0); }
+        else c.send({ t: 'round', r: G.round + 1, hp: G.php }); }
     });
     c.on('close', () => { if (LINK.conn === c) { LINK.conn = null; PH.has = false; setStatus('Phone disconnected. Scan again to reconnect.', 'err'); if (G.mode === 'fight' || G.mode === 'intro') { G.input = 'mouse'; } } });
   });
