@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0c0b0a">
+<title>Steel Duel – phone katana</title>
+<meta name="description" content="The controller of Steel Duel: your phone becomes the katana.">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0c0b0a;color:#eee;font-family:"Segoe UI",Roboto,system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:manipulation;overflow:hidden}
+.st{font-family:Impact,"Arial Narrow Bold","Arial Black",sans-serif;letter-spacing:2px;text-transform:uppercase}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:max(18px,env(safe-area-inset-top)) 18px max(18px,env(safe-area-inset-bottom));
+ background:radial-gradient(ellipse at 50% 30%,#2a231a 0%,#0c0b0a 70%)}
+h1{margin:0;font-size:34px;color:#fff;text-align:center}
+h1 small{display:block;font-size:13px;color:#ffb23e;letter-spacing:4px}
+#msg{font-size:16px;line-height:1.4;text-align:center;color:#ddd;max-width:360px;min-height:3em}
+#msg b{color:#fff}
+.btn{font-family:Impact,"Arial Black",sans-serif;letter-spacing:2px;text-transform:uppercase;font-size:24px;padding:18px 20px;border:0;color:#111;width:100%;max-width:360px;
+ background:linear-gradient(#ffd27a,#f39a1e);clip-path:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%)}
+.btn:active{filter:brightness(.85)}
+.btn.sec{background:linear-gradient(#5b5f66,#3a3d42);color:#eee;font-size:18px;padding:14px}
+.btn[disabled]{opacity:.4}
+#hilt{flex:1;display:flex;align-items:center;justify-content:center;width:100%;position:relative}
+#hilt svg{height:min(42vh,320px)}
+#count{position:absolute;font-size:120px;color:#fff;text-shadow:0 0 30px #ff8a1e}
+input{font-family:Impact,"Arial Black",sans-serif;font-size:34px;letter-spacing:10px;text-transform:uppercase;text-align:center;width:100%;max-width:360px;padding:10px;background:#000;color:#ffb23e;border:1px solid #555;margin-bottom:10px}
+.bars{width:100%;max-width:360px;display:flex;flex-direction:column;gap:8px}
+.bar{height:12px;background:#000a;border:1px solid #fff3}
+.bar b{display:block;height:100%;background:linear-gradient(#bdf3ff,#3aa7d6);transition:width .2s}
+.row{display:flex;gap:10px;width:100%;max-width:360px}
+.hide{display:none!important}
+body.hit #app{animation:hitf .18s}
+body.hurt #app{animation:hurtf .4s}
+@keyframes hitf{0%{background:#5a3a10}}
+@keyframes hurtf{0%{background:#5a0f08}}
+</style></head><body>
+<div id="app">
+ <h1 class="st">Steel Duel<small>Phone katana</small></h1>
+ <div id="hilt">
+  <svg viewBox="0 0 120 400" aria-hidden="true">
+   <defs><linearGradient id="bl" x1="0" x2="1"><stop offset="0" stop-color="#f4f7fa"/><stop offset=".45" stop-color="#dfe5ea"/><stop offset=".5" stop-color="#aab3bc"/><stop offset="1" stop-color="#8d96a0"/></linearGradient>
+    <pattern id="wr" width="24" height="24" patternUnits="userSpaceOnUse"><rect width="24" height="24" fill="#e9e2d0"/><path d="M0 0 L12 8 L24 0 L24 6 L12 14 L0 6Z M0 14 L12 22 L24 14 L24 20 L12 28 L0 20Z" fill="#141214"/></pattern></defs>
+   <path d="M52 12 Q60 2 66 14 L68 210 L52 210Z" fill="url(#bl)"/>
+   <rect x="49" y="206" width="22" height="16" rx="3" fill="#c9a24a"/>
+   <ellipse cx="60" cy="226" rx="38" ry="8" fill="#2a2622"/>
+   <rect x="48" y="232" width="24" height="140" rx="9" fill="url(#wr)"/>
+   <rect x="46" y="370" width="28" height="16" rx="5" fill="#2a2622"/>
+  </svg>
+  <div id="count" class="st hide"></div>
+ </div>
+ <div id="msg">Connecting&hellip;</div>
+ <div id="codeBox" class="hide" style="width:100%;display:flex;flex-direction:column;align-items:center"><input id="codeIn" maxlength="5" placeholder="CODE" autocomplete="off"></div>
+ <div id="game" class="bars hide"><div class="st" style="font-size:14px">You</div><div class="bar"><b id="hp" style="width:100%"></b></div></div>
+ <div style="width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:12px">
+  <button class="btn" id="main">Connect</button>
+  <div class="row"><button class="btn sec hide" id="cal">Recalibrate</button><button class="btn hide" id="fight" style="font-size:20px;padding:14px">Fight!</button></div>
+ </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id), QS = new URLSearchParams(location.search);
+const S = { conn: null, peer: null, code: (QS.get('c') || '').toUpperCase(), sens: false, cal: false, last: 0, o: null, lock: null, got: false };
+const msg = h => $('msg').innerHTML = h;
+const vib = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) { } };
+function peerOpts() { const ps = QS.get('ps'); if (!ps) return { debug: 0 }; const [host, port] = ps.split(':'); return { host, port: +port || 9000, path: '/', secure: location.protocol === 'https:', debug: 0 }; }
+if (!S.code) { $('codeBox').classList.remove('hide'); msg('Type the <b>code</b> shown on the computer screen.'); } else msg('Tap <b>Connect</b>. Your browser will ask to use the motion sensors: allow it.');
+if (!window.isSecureContext) msg('This page must be opened over <b>https</b> for the motion sensors to work.');
+
+async function askSensors() {
+  try {
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') { const r = await DeviceOrientationEvent.requestPermission(); if (r === 'denied') return false; }
+    if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') { try { await DeviceMotionEvent.requestPermission(); } catch (e) { } }
+  } catch (e) { /* some browsers throw here but still deliver events: listen anyway and check for data */ }
+  if (!S.sens) { S.sens = true; addEventListener('deviceorientation', onOri, true); }
+  return true;
+}
+function onOri(e) {
+  if (e.alpha == null && e.beta == null) return;
+  S.got = true; S.o = { t: 'o', a: +(e.alpha || 0).toFixed(2), b: +(e.beta || 0).toFixed(2), g: +(e.gamma || 0).toFixed(2) };
+  const now = performance.now(); if (now - S.last < 14) return; S.last = now;
+  if (S.conn && S.conn.open) try { S.conn.send(S.o); } catch (er) { }
+}
+async function wake() { try { if ('wakeLock' in navigator) { S.lock = await navigator.wakeLock.request('screen'); } } catch (e) { } }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.conn) wake(); });
+
+function connect() {
+  if (!window.Peer) { msg('Could not load the link library. Check the connection and reload.'); return; }
+  if (S.peer) S.peer.destroy();
+  msg('Connecting to the screen&hellip;'); $('main').disabled = true;
+  const p = new Peer(peerOpts()); S.peer = p;
+  p.on('open', () => {
+    const c = p.connect('steelduel-' + S.code, { reliable: false, serialization: 'json' }); S.conn = c;
+    const to = setTimeout(() => { if (!c.open) { msg('No answer from the screen. Check the <b>code</b> and that the game is open, then try again.'); $('main').disabled = false; $('main').textContent = 'Try again'; } }, 9000);
+    c.on('open', () => { clearTimeout(to); vib(40); wake(); $('codeBox').classList.add('hide'); $('main').disabled = false; $('main').textContent = 'Calibrate'; $('main').onclick = calibrate;
+      msg('Connected! Hold the phone like a sword handle, <b>top of the phone pointing at the screen</b>, screen facing sideways. Then tap <b>Calibrate</b> and keep still.'); });
+    c.on('data', onData);
+    c.on('close', () => { S.conn = null; S.cal = false; msg('Disconnected from the screen.'); $('main').textContent = 'Reconnect'; $('main').onclick = start; $('main').classList.remove('hide'); $('cal').classList.add('hide'); $('fight').classList.add('hide'); $('game').classList.add('hide'); });
+  });
+  p.on('error', e => { msg(e.type === 'peer-unavailable' ? 'The screen with code <b>' + S.code + '</b> was not found. Check the code on the computer.' : 'Link problem (' + e.type + '). Try again.'); $('main').disabled = false; $('main').textContent = 'Try again'; $('main').onclick = start; if (!QS.get('c')) $('codeBox').classList.remove('hide'); });
+}
+function onData(d) {
+  if (!d || !d.t) return;
+  if (d.t === 'busy') { msg('Another phone is already the katana for this screen.'); }
+  else if (d.t === 'calok') { S.cal = true; $('main').classList.add('hide'); $('cal').classList.remove('hide'); $('fight').classList.remove('hide'); msg('Ready. Tap <b>Fight!</b> or press Start on the computer. Swing for real!'); }
+  else if (d.t === 'hit') { vib(Math.min(70, 25 + (d.p || 0) * 2)); flashB('hit'); }
+  else if (d.t === 'block') { vib([25, 20, 25]); }
+  else if (d.t === 'parry') { vib([40, 30, 60]); flashB('hit'); }
+  else if (d.t === 'hurt') { vib(220); flashB('hurt'); setHp(d.hp); }
+  else if (d.t === 'round') { setHp(d.hp); $('game').classList.remove('hide'); $('fight').classList.add('hide'); msg('Round <b>' + d.r + '</b>. Swing to slash, block the robot\'s attacks.'); }
+  else if (d.t === 'ko') { vib([60, 40, 60, 40, 200]); msg('<b>K.O.!</b>'); }
+  else if (d.t === 'lost') { vib([300, 100, 300]); msg('Defeated. Tap <b>Fight!</b> to retry.'); $('fight').classList.remove('hide'); }
+}
+function setHp(h) { if (h != null) $('hp').style.width = Math.max(0, h) + '%'; }
+function flashB(c) { document.body.classList.remove('hit', 'hurt'); void document.body.offsetWidth; document.body.classList.add(c); }
+function calibrate() {
+  if (!S.got) { msg('No motion data yet. Allow the motion sensors (reload and tap Connect again).'); askSensors(); return; }
+  let n = 3; const el = $('count'); el.classList.remove('hide'); el.textContent = n; vib(20);
+  const iv = setInterval(() => { n--; if (n > 0) { el.textContent = n; vib(20); return; } clearInterval(iv); el.classList.add('hide');
+    if (S.o && S.conn && S.conn.open) { S.conn.send(S.o); S.conn.send({ t: 'cal' }); } vib(120); }, 700);
+}
+async function start() {
+  if (!S.code) { S.code = $('codeIn').value.trim().toUpperCase(); if (S.code.length < 5) { msg('The code has 5 characters.'); return; } }
+  const ok = await askSensors(); if (!ok) { msg('Motion sensors were not allowed. On iPhone: reload and tap Connect, then <b>Allow</b>.'); return; }
+  try { if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => { }); } catch (e) { }
+  connect();
+}
+$('main').onclick = start;
+$('cal').onclick = calibrate;
+$('fight').onclick = () => { if (S.conn && S.conn.open) { S.conn.send({ t: 'start' }); vib(30); } };
+setTimeout(() => { if (S.sens && !S.got) msg('This device does not send motion data. Use a phone with a gyroscope.'); }, 4000);
+window.__phone = S;
+})();
+</script>
+</body></html>

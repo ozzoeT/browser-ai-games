@@ -2,12 +2,13 @@
 
 A small collection of AI-made games you can play right in your browser. Nothing too hard, just fun: made for kids, and for dads and moms who want to play together with them :)
 
-Racing, fighting, strategy, parkour, motorbike stunts, medieval battles, adventure and a math game for little ones, a keyboard emoji game for toddlers, a rhythm battle at Marathon, a calm deep-sea photo dive, a pixel art run and gun, a bouncing tower climb, a first-person free-roam drive, a cozy pixel-art home makeover, 1–2 players on one keyboard. No download, no build step: every game is a single HTML file.
+A sword duel where your phone is the katana, racing, fighting, strategy, parkour, motorbike stunts, medieval battles, adventure and a math game for little ones, a keyboard emoji game for toddlers, a rhythm battle at Marathon, a calm deep-sea photo dive, a pixel art run and gun, a bouncing tower climb, a first-person free-roam drive, a cozy pixel-art home makeover, 1–2 players on one keyboard. No download, no build step: every game is a single HTML file.
 
 **▶ Play:** https://ozzoet.github.io/browser-ai-games/
 
 | Game | Genre | Players | Path |
 |---|---|---|---|
+| Steel Duel | First-person sword duel against combat robots: your phone is the katana (motion sensors, linked to the screen with WebRTC and a QR code), parries, breakable armour, slow-motion finishers; mouse mode too | 1 | [`steel-duel/`](steel-duel/) |
 | Bonk Royale | 3D party brawler battle royale: toy warriors with rubber weapons, mouse-drawn swings (side, overhead, thrust), shrinking arena | 1 (vs 7 bots) | [`bonk-royale/`](bonk-royale/) |
 | Afterglow GP | 3D city circuit racing, split-screen | 1–2 | [`city-drive/`](city-drive/) |
 | Dino Frenzy | Arcade dinosaur race | 1–2 | [`dino-frenzy/`](dino-frenzy/) |
