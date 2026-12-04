@@ -797,7 +797,7 @@ const G = { mode: 'menu', round: 0, php: 100, pmax: 100, robot: null, t: 0, hits
 let robot = null;
 
 // ---------- input: sword orientation ----------
-const SW = { q: new Q(), target: new Q(), hand: new V3(), hilt: new V3(), tip: new V3(), pHilt: new V3(), pTip: new V3(), pts: [], ppts: [], speed: 0, recoil: new V3(), recoilV: new V3(), init: false };
+const SW = { q: new Q(), target: new Q(), hand: new V3(), hilt: new V3(), tip: new V3(), pHilt: new V3(), pTip: new V3(), pts: [], ppts: [], speed: 0, recoil: new V3(), recoilV: new V3(), init: false, pose: new V3(), poseInit: false };
 const SAMPLE = [.18, .32, .46, .6, .74, .87, 1.0];
 for (let i = 0; i < SAMPLE.length; i++) { SW.pts.push(new V3()); SW.ppts.push(new V3()); }
 const HAND0 = new V3(.2, 1.1, -.2);
@@ -828,7 +828,15 @@ function updateSword(rdt) {
   // recoil spring after clashes
   SW.recoilV.addScaledVector(SW.recoil, -260 * rdt); SW.recoilV.multiplyScalar(Math.exp(-16 * rdt)); SW.recoil.addScaledVector(SW.recoilV, rdt);
   const dir = _v.set(0, 1, 0).applyQuaternion(SW.q);
-  SW.hand.copy(HAND0).addScaledVector(dir, .3).add(_v2.set(dir.x * .08, 0, 0)).add(SW.recoil);
+  // the phone gives only its tilt, not where the arm is: infer the arm from the tilt.
+  // Blade across (phone held sideways) = high guard: the hand rises above the eyes' line of sight
+  // and the blade spans the middle, right where the overhead cleaver comes down.
+  // Blade leaning to a side = the hand shifts to that side.
+  const across = useP ? sstep(clamp((Math.abs(dir.x) - .6) / .3, 0, 1)) : 0;
+  _v2.copy(HAND0).addScaledVector(dir, .3); _v2.x += dir.x * (useP ? .2 : .08);
+  _v3.set(-Math.sign(dir.x) * .3, 1.55, -.45);
+  SW.pose.lerp(_v2.lerp(_v3, across), SW.poseInit ? damp(16, rdt) : 1); SW.poseInit = true;
+  SW.hand.copy(SW.pose).add(SW.recoil);
   sword.position.copy(SW.hand); sword.quaternion.copy(SW.q);
   const rl = SW.recoil.length(); if (rl > 1e-4) { _q.setFromAxisAngle(_v3.crossVectors(Y, SW.recoil).normalize(), -rl * 3); sword.quaternion.premultiply(_q); }
   sword.updateMatrixWorld(true);

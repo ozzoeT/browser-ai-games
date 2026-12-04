@@ -111,7 +111,7 @@ function onData(d) {
   if (!d || !d.t) return;
   gotAck(d.t);
   if (d.t === 'busy') { msg('Another phone is already the katana for this screen.'); }
-  else if (d.t === 'calok') { S.cal = true; $('main').classList.add('hide'); $('cal').classList.remove('hide'); $('fight').classList.remove('hide'); msg('Ready. Tap <b>Fight!</b> or press Start on the computer. Swing for real!<br><small>If the blade on screen drifts sideways, point the phone at the screen again and tap <b>Recalibrate</b>.</small>'); }
+  else if (d.t === 'calok') { S.cal = true; $('main').classList.add('hide'); $('cal').classList.remove('hide'); $('fight').classList.remove('hide'); msg('Ready. Tap <b>Fight!</b> or press Start on the computer. Swing for real!<br><small>High block: hold the phone <b>sideways</b>, like a blade across your head.</small><br><small>If the blade on screen drifts sideways, point the phone at the screen again and tap <b>Recalibrate</b>.</small>'); }
   else if (d.t === 'hit') { vib(Math.min(70, 25 + (d.p || 0) * 2)); flashB('hit'); }
   else if (d.t === 'block') { vib([25, 20, 25]); setHp(d.hp); }
   else if (d.t === 'parry') { vib([40, 30, 60]); flashB('hit'); }
