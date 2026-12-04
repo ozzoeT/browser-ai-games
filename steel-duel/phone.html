@@ -72,7 +72,7 @@ async function askSensors() {
     if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') { const r = await DeviceOrientationEvent.requestPermission(); if (r === 'denied') return false; }
     if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') { try { await DeviceMotionEvent.requestPermission(); } catch (e) { } }
   } catch (e) { /* some browsers throw here but still deliver events: listen anyway and check for data */ }
-  if (!S.sens) { S.sens = true; addEventListener('deviceorientation', onOri, true); }
+  if (!S.sens) { S.sens = true; addEventListener('deviceorientation', onOri, true); addEventListener('devicemotion', onMotion, true); }
   return true;
 }
 function onOri(e) {
@@ -80,6 +80,18 @@ function onOri(e) {
   S.got = true; S.o = { t: 'o', a: +(e.alpha || 0).toFixed(2), b: +(e.beta || 0).toFixed(2), g: +(e.gamma || 0).toFixed(2) };
   const now = performance.now(); if (now - S.last < 14) return; S.last = now;
   if (S.conn && S.conn.open) try { S.conn.send(S.o); } catch (er) { }
+}
+// thrust: a sharp push toward the top of the phone with little rotation.
+// (A swing rotates a lot and its pull points the other way, toward the hand.)
+const TH = { id: 0, last: 0 };
+function onMotion(e) {
+  const a = e.acceleration; if (!a || a.y == null || !S.cal || !(S.conn && S.conn.open)) return;
+  const r = e.rotationRate || {}, rot = Math.hypot(r.alpha || 0, r.beta || 0, r.gamma || 0);
+  const now = performance.now();
+  if (a.y > 13 && rot < 320 && now - TH.last > 450) {
+    TH.last = now; const m = { t: 'th', id: ++TH.id, p: +a.y.toFixed(1) }; vib(15);
+    try { S.conn.send(m); } catch (er) { } setTimeout(() => { try { S.conn && S.conn.open && S.conn.send(m); } catch (er) { } }, 30);
+  }
 }
 async function wake() { try { if ('wakeLock' in navigator) { S.lock = await navigator.wakeLock.request('screen'); } } catch (e) { } }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.conn) wake(); });
@@ -111,7 +123,7 @@ function onData(d) {
   if (!d || !d.t) return;
   gotAck(d.t);
   if (d.t === 'busy') { msg('Another phone is already the katana for this screen.'); }
-  else if (d.t === 'calok') { S.cal = true; $('main').classList.add('hide'); $('cal').classList.remove('hide'); $('fight').classList.remove('hide'); msg('Ready. Tap <b>Fight!</b> or press Start on the computer. Swing for real!<br><small>High block: hold the phone <b>sideways</b>, like a blade across your head.</small><br><small>If the blade on screen drifts sideways, point the phone at the screen again and tap <b>Recalibrate</b>.</small>'); }
+  else if (d.t === 'calok') { S.cal = true; $('main').classList.add('hide'); $('cal').classList.remove('hide'); $('fight').classList.remove('hide'); msg('Ready. Tap <b>Fight!</b> or press Start on the computer. Swing for real!<br><small>Thrust: push the phone sharply <b>toward the screen</b>, without turning it.</small><br><small>High block: hold the phone <b>sideways</b>, like a blade across your head.</small><br><small>If the blade on screen drifts sideways, point the phone at the screen again and tap <b>Recalibrate</b>.</small>'); }
   else if (d.t === 'hit') { vib(Math.min(70, 25 + (d.p || 0) * 2)); flashB('hit'); }
   else if (d.t === 'block') { vib([25, 20, 25]); setHp(d.hp); }
   else if (d.t === 'parry') { vib([40, 30, 60]); flashB('hit'); }
