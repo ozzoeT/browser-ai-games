@@ -821,7 +821,10 @@ function updateSword(rdt) {
   const useP = G.input === 'phone' && PH.has && PH.cal;
   if (useP) phoneQuat(SW.target); else mouseQuat(SW.target);
   if (!SW.init) { SW.q.copy(SW.target); SW.init = true; }
-  SW.q.slerp(SW.target, damp(useP ? 34 : 26, rdt));
+  // adaptive smoothing: small gaps (sensor jitter, packets arriving unevenly) are smoothed hard,
+  // big gaps (a real swing) are followed almost instantly
+  const gap = SW.q.angleTo(SW.target);
+  SW.q.slerp(SW.target, damp(useP ? 7 + 38 * sstep(clamp(gap / .35, 0, 1)) : 26, rdt));
   // recoil spring after clashes
   SW.recoilV.addScaledVector(SW.recoil, -260 * rdt); SW.recoilV.multiplyScalar(Math.exp(-16 * rdt)); SW.recoil.addScaledVector(SW.recoilV, rdt);
   const dir = _v.set(0, 1, 0).applyQuaternion(SW.q);
@@ -853,10 +856,10 @@ function robotThink(R, dt) {
       if (R.guardOn && Math.random() < dt * .5) R.guardOn = false;
       break;
     }
-    case 'windup': R.goal.set(R.goal.x * .9, 0, engageZ + (R.atk.lunge ? -.1 : 0)); if (R.st > R.dur) { setRobotState(R, 'strike', rd.strike * (R.atk.k === 'T' ? 1.1 : 1)); R.landed = false; R.parried = false; AU.whine(false); } break;
+    case 'windup': R.goal.set(R.goal.x * .9, 0, engageZ + (R.atk.lunge ? -.1 : 0)); if (R.st > R.dur) { setRobotState(R, 'strike', rd.strike * (R.atk.k === 'T' ? 1.1 : 1)); R.landed = false; R.parried = false; R.minD = 9; R.minP = R.minP || new V3(); AU.whine(false); } break;
     case 'strike': {
       const k = R.st / R.dur;
-      if (!R.landed && k >= R.atk.land) { R.landed = true; if (!R.parried) playerHurt(R); }
+      if (!R.landed && k >= R.atk.land) { R.landed = true; if (!R.parried) { if (R.minD < GUARD_R) guard(R); else playerHurt(R); } }
       if (k >= 1) { if (R.combo > 0) { R.combo--; startAttack(R, true); } else setRobotState(R, 'recover', .85); }
       break;
     }
@@ -951,6 +954,9 @@ function robotAnimate(R, dt) {
 }
 
 // ---------- combat ----------
+// PARRY_R: blades touch during the strike -> parry (robot staggers).
+// GUARD_R: the blade was close to the cleaver's path but did not meet it -> guard (small chip damage, no stagger).
+const PARRY_R = .12, GUARD_R = .2;
 const raycaster = new THREE.Raycaster(), _hp = new V3(), _c1 = new V3(), _c2 = new V3(), _h0 = new V3(), _t0 = new V3(), _w0 = new V3(), _w1 = new V3();
 function combat(R, rdt) {
   if (G.mode !== 'fight' || G.hitstop > 0 || !R || R.state === 'dead') return;
@@ -963,8 +969,10 @@ function combat(R, rdt) {
     _w0.lerpVectors(R.pw0, R.wp0, f); _w1.lerpVectors(R.pw1, R.wp1, f);
     // blade vs blade
     const d = segDist(_h0, _t0, _w0, _w1, _c1, _c2);
+    const striking = R.state === 'strike' && !R.landed && !R.parried;
+    if (striking && d < R.minD) { R.minD = d; R.minP.copy(_c1); }
+    if (striking && d < PARRY_R) { parry(R, _c1); return; }
     if (d < .065) {
-      if (R.state === 'strike' && !R.landed && !R.parried) { parry(R, _c1); return; }
       if (sp > 2.6 && !G.swingHit) { blocked(R, _c1); return; }
       if (R.state !== 'strike' && (G.scrapeT || 0) < G.t) { G.scrapeT = G.t + .12; sparks.emit(_c1, new V3(0, .5, .5), 4, 1.5, 1, .6, .25); AU.clank(.3); }
     }
@@ -1038,6 +1046,15 @@ function blocked(R, p) {
   R.spring.vy += rnd(-3, 3); R.vel.z -= .6;
   phoneSend({ t: 'block' }); popText('BLOCKED', p, true);
   if (R.state === 'neutral' && Math.random() < .45) { R.nextT = R.st + .15; }
+}
+function guard(R) {
+  clearTele(); const p = R.minP.clone(), v = _v.subVectors(R.wp1, R.pw1).normalize().clone();
+  G.php = Math.max(0, G.php - Math.round(R.rd.dmg * .2));
+  sparks.emit(p, v.clone().add(new V3(0, .6, 0)), 34, 5, .8, 1.1, .5); flash(p, 0xffc070, 12, 4);
+  AU.clang(1); SW.recoilV.addScaledVector(v, .9); G.hitstop = .07; G.trauma = Math.min(1, G.trauma + .3);
+  R.spring.vx -= 2; R.vel.z -= .8;
+  phoneSend({ t: 'block', hp: G.php }); popText('GUARD', p, true);
+  if (G.php <= 0) playerDown();
 }
 function playerHurt(R) {
   clearTele(); const dmg = R.rd.dmg; G.php = Math.max(0, G.php - dmg); G.combo = 0;
