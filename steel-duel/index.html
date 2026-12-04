@@ -869,7 +869,12 @@ function setRobotState(R, s, t = 0) { R.state = s; R.st = 0; R.dur = t; }
 function robotThink(R, dt) {
   const rd = R.rd; R.st += dt;
   const engageZ = -1.68;
+  R.thrustHeat = Math.max(0, (R.thrustHeat || 0) - dt * .2);
   switch (R.state) {
+    case 'retreat': // jumped back out of thrust reach; comes back in with a lunging attack
+      R.goal = R.goal || new V3(); R.goal.set(R.goal.x * .9, 0, -2.75);
+      if (R.st > R.dur) startAttack(R, false, Math.random() < .6 ? 'T' : 'O');
+      break;
     case 'off': break;
     case 'boot': if (R.st > 2.2) { setRobotState(R, 'neutral'); R.nextT = rnd(...rd.gap) * .6; } break;
     case 'neutral': {
@@ -892,10 +897,10 @@ function robotThink(R, dt) {
     case 'flinch': if (R.st > R.dur) { setRobotState(R, 'neutral'); R.nextT = Math.max(.5, R.nextT - R.st); } break;
   }
 }
-function startAttack(R, chained) {
+function startAttack(R, chained, force) {
   const keys = ['L', 'R', 'O', 'T'], w = G.round === 0 ? [3, 3, 2, 1] : [3, 3, 3, 2];
   let s = Math.random() * w.reduce((a, b) => a + b), k = 0; while (s > w[k]) s -= w[k++];
-  const kk = keys[k]; R.atk = Object.assign({ k: kk }, ATK[kk]);
+  const kk = force || keys[k]; R.atk = Object.assign({ k: kk }, ATK[kk]);
   if (!chained) R.combo = Math.floor(Math.random() * R.rd.combo);
   R.guardOn = false; setRobotState(R, 'windup', R.rd.wind * (chained ? .65 : 1) * rnd(.9, 1.15));
   AU.beep(kk === 'O' ? 880 : kk === 'T' ? 660 : 740, .07, .06); AU.whine(true); showTele(kk);
@@ -1045,6 +1050,10 @@ function strike(R, h, p, ps) {
   R.vel.addScaledVector(_v.set(vel.x, 0, Math.min(vel.z, -.2)), dmg * .055); R.flash = .35;
   // flinch / interrupt
   if ((R.state === 'windup' && Math.random() < R.rd.flinch && dmg > 9) || ((R.state === 'neutral' || R.state === 'recover') && dmg > 11)) { clearTele(); setRobotState(R, 'flinch', .35); }
+  // too many thrusts in a row: the robot hops back out of reach, then lunges in (needs a parry, not another thrust)
+  if (th && R.hp > 0) { R.thrustHeat = (R.thrustHeat || 0) + 1;
+    if (R.thrustHeat >= (G.round === 0 ? 2.5 : 1.6) && R.state !== 'stagger' && R.state !== 'strike') { R.thrustHeat = 0; R.combo = 0; clearTele(); setRobotState(R, 'retreat', rnd(.8, 1.2)); R.vel.z -= 3.2; AU.hiss(.8, .2);
+      for (let i = 0; i < 14; i++) smoke.add({ p: R.pos.clone().add(new V3(rnd(-.4, .4), .05, rnd(-.3, .3))), v: new V3(rnd(-.8, .8), rnd(.3, .9), rnd(.2, 1)), max: rnd(.8, 1.4), s0: .15, s1: .9, c0: [.5, .5, .5], a: .35, drag: 2, spin: rnd(-1, 1) }); } }
   G.hitstop = clamp(.045 + dmg * .004, .05, .12); G.trauma = Math.min(1, G.trauma + .12 + dmg * .012); G.fovKick = Math.min(5, G.fovKick + dmg * .18);
   phoneSend({ t: 'hit', p: Math.round(dmg) });
   popText(h.zone === 'core' && big ? 'CORE HIT!' : th ? 'THRUST!' : big ? 'SLASH!' : 'CUT', hp, false);
