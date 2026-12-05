@@ -73,7 +73,7 @@ if (!window.isSecureContext) msg('This page must be opened over <b>https</b> for
 // ammo ring: 10 segments around the fire button
 (function () { const r = $('ring'); let h = ''; for (let i = 0; i < 10; i++) { const a0 = (i / 10) * Math.PI * 2 - Math.PI / 2 + .05, a1 = a0 + Math.PI * 2 / 10 - .1, R = 48;
   h += `<path id="s${i}" d="M${50 + Math.cos(a0) * R} ${50 + Math.sin(a0) * R} A${R} ${R} 0 0 1 ${50 + Math.cos(a1) * R} ${50 + Math.sin(a1) * R}" stroke="#6fe6ff" stroke-width="3.2" fill="none" stroke-linecap="round"/>`; } r.innerHTML = h; })();
-function setAmmo(n) { S.ammo = n; for (let i = 0; i < 10; i++) { const s = document.getElementById('s' + i); s.setAttribute('stroke', i < n ? '#6fe6ff' : '#ffffff22'); } $('padS').textContent = n > 0 ? 'tap to shoot' : 'point down to reload'; }
+function setAmmo(n, w, c) { S.ammo = n; for (let i = 0; i < 10; i++) { const s = document.getElementById('s' + i); s.setAttribute('stroke', i < n ? (c || '#6fe6ff') : '#ffffff22'); } $('padS').textContent = w ? w : n > 0 ? 'tap to shoot' : 'point down to reload'; }
 setAmmo(10);
 
 async function askSensors() {
@@ -131,7 +131,7 @@ function onData(d) {
   if (d.t === 'busy') { msg('Another phone is already the blaster for this screen.'); }
   else if (d.t === 'calok') { if (!S.cal) { S.cal = true; pad.classList.remove('dis'); $('main').classList.add('hide'); $('cal').classList.remove('hide'); $('go').classList.remove('hide'); msg('Ready! Tap <b>Start</b> here or on the computer.<br>' + HINT); } }
   else if (d.t === 'lvl') { setHp(d.hp); setAmmo(d.n ?? 10); $('lv').textContent = 'L' + d.l; $('game').classList.remove('hide'); $('go').classList.add('hide'); msg('Level <b>' + d.l + '</b>. Shoot the robots!<br>' + HINT); }
-  else if (d.t === 'ammo') { setAmmo(d.n); }
+  else if (d.t === 'ammo') { setAmmo(d.n, d.w, d.c); }
   else if (d.t === 'empty') { setAmmo(0); vib([20, 40, 20]); }
   else if (d.t === 'hit') { vib(12); flashB('hit'); }
   else if (d.t === 'kill') { vib([30, 30, 60]); flashB('kill'); }
