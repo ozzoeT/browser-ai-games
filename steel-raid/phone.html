@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#07090c">
+<title>Steel Raid – phone blaster</title>
+<meta name="description" content="The controller of Steel Raid: your phone becomes the blaster.">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#07090c;color:#eee;font-family:"Segoe UI",Roboto,system-ui,sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;overflow:hidden}
+.st{font-family:Impact,"Arial Narrow Bold","Arial Black",sans-serif;letter-spacing:2px;text-transform:uppercase}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));
+ background:radial-gradient(ellipse at 50% 65%,#123040 0%,#07090c 70%);transition:background .2s}
+body.cov #app{background:radial-gradient(ellipse at 50% 65%,#1d4a6a 0%,#08121a 75%)}
+h1{margin:0;font-size:30px;color:#fff;text-align:center}
+h1 small{display:block;font-size:12px;color:#6fe6ff;letter-spacing:4px}
+#msg{font-size:15px;line-height:1.4;text-align:center;color:#ddd;max-width:380px;min-height:2.8em}
+#msg b{color:#fff}#msg small{color:#9ab}
+.btn{font-family:Impact,"Arial Black",sans-serif;letter-spacing:2px;text-transform:uppercase;font-size:22px;padding:16px 20px;border:0;color:#06222b;width:100%;max-width:380px;
+ background:linear-gradient(#bff6ff,#3ec3ea);clip-path:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%)}
+.btn:active{filter:brightness(.85)}
+.btn.sec{background:linear-gradient(#5b5f66,#3a3d42);color:#eee;font-size:16px;padding:12px}
+.btn[disabled]{opacity:.4}
+#padW{flex:1;display:flex;align-items:center;justify-content:center;width:100%;position:relative;min-height:0}
+#pad{position:relative;width:min(78vw,52vh,360px);aspect-ratio:1;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-direction:column;
+ background:radial-gradient(circle at 50% 38%,#ff8a5a,#d8341e 55%,#7a140c 100%);box-shadow:0 0 0 6px #0b0d10,0 0 0 9px #ffffff22,0 18px 50px #000c,inset 0 -14px 30px #0006,inset 0 10px 24px #fff4;color:#fff;font-size:44px;text-shadow:0 3px 0 #0007;transition:transform .05s,filter .1s}
+#pad.dis{filter:grayscale(1) brightness(.5)}
+#pad.down{transform:scale(.95);filter:brightness(1.3)}
+#pad small{font-size:13px;letter-spacing:3px;opacity:.85;margin-top:4px}
+body.cov #pad{filter:grayscale(.7) brightness(.6)}
+#ring{position:absolute;inset:-22px;pointer-events:none}
+#count{position:absolute;font-size:120px;color:#fff;text-shadow:0 0 30px #6fe6ff;pointer-events:none}
+input{font-family:Impact,"Arial Black",sans-serif;font-size:34px;letter-spacing:10px;text-transform:uppercase;text-align:center;width:100%;max-width:380px;padding:10px;background:#000;color:#6fe6ff;border:1px solid #555;margin-bottom:10px}
+.bars{width:100%;max-width:380px;display:flex;align-items:center;gap:10px}
+.bar{flex:1;height:12px;background:#000a;border:1px solid #fff3}
+.bar b{display:block;height:100%;background:linear-gradient(#bdf3ff,#3aa7d6);transition:width .2s}
+.row{display:flex;gap:10px;width:100%;max-width:380px}
+.hide{display:none!important}
+#covTag{position:absolute;top:8px;left:0;right:0;text-align:center;font-size:20px;color:#bdf3ff;text-shadow:0 0 12px #3aa7d6;opacity:0;transition:opacity .15s;pointer-events:none}
+body.cov #covTag{opacity:1}
+body.hit #app{animation:hitf .15s}
+body.hurt #app{animation:hurtf .45s}
+body.kill #app{animation:killf .3s}
+@keyframes hitf{0%{background:#2a4a5a}}
+@keyframes hurtf{0%{background:#6a0f08}}
+@keyframes killf{0%{background:#6a4a10}}
+</style></head><body>
+<div id="app">
+ <h1 class="st">Steel Raid<small>Phone blaster</small></h1>
+ <div id="msg">Connecting&hellip;</div>
+ <div id="codeBox" class="hide" style="width:100%;display:flex;flex-direction:column;align-items:center"><input id="codeIn" maxlength="5" placeholder="CODE" autocomplete="off"></div>
+ <div id="padW">
+  <div id="covTag" class="st">In cover &middot; reloading</div>
+  <div id="pad" class="st dis"><svg id="ring" viewBox="0 0 100 100"></svg>Fire<small id="padS">tap to shoot</small></div>
+  <div id="count" class="st hide"></div>
+ </div>
+ <div id="game" class="bars hide"><span class="st" style="font-size:14px">You</span><div class="bar"><b id="hp" style="width:100%"></b></div><span class="st" id="lv" style="font-size:14px">L1</span></div>
+ <div style="width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:10px">
+  <button class="btn" id="main">Connect</button>
+  <div class="row"><button class="btn sec hide" id="cal">Re-centre</button><button class="btn hide" id="go" style="font-size:20px;padding:12px">Start</button></div>
+ </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id), QS = new URLSearchParams(location.search);
+const S = { conn: null, peer: null, code: (QS.get('c') || '').toUpperCase(), sens: false, cal: false, last: 0, o: null, lock: null, got: false, ammo: 10, fid: 0, hold: 0 };
+const msg = h => $('msg').innerHTML = h;
+const vib = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) { } };
+function peerOpts() { const ps = QS.get('ps'); if (!ps) return { debug: 0 }; const [host, port] = ps.split(':'); return { host, port: +port || 9000, path: '/', secure: location.protocol === 'https:', debug: 0 }; }
+if (!S.code) { $('codeBox').classList.remove('hide'); msg('Type the <b>code</b> shown on the computer screen.'); } else msg('Tap <b>Connect</b>. Your browser will ask to use the motion sensors: allow it.');
+if (!window.isSecureContext) msg('This page must be opened over <b>https</b> for the motion sensors to work.');
+// ammo ring: 10 segments around the fire button
+(function () { const r = $('ring'); let h = ''; for (let i = 0; i < 10; i++) { const a0 = (i / 10) * Math.PI * 2 - Math.PI / 2 + .05, a1 = a0 + Math.PI * 2 / 10 - .1, R = 48;
+  h += `<path id="s${i}" d="M${50 + Math.cos(a0) * R} ${50 + Math.sin(a0) * R} A${R} ${R} 0 0 1 ${50 + Math.cos(a1) * R} ${50 + Math.sin(a1) * R}" stroke="#6fe6ff" stroke-width="3.2" fill="none" stroke-linecap="round"/>`; } r.innerHTML = h; })();
+function setAmmo(n) { S.ammo = n; for (let i = 0; i < 10; i++) { const s = document.getElementById('s' + i); s.setAttribute('stroke', i < n ? '#6fe6ff' : '#ffffff22'); } $('padS').textContent = n > 0 ? 'tap to shoot' : 'point down to reload'; }
+setAmmo(10);
+
+async function askSensors() {
+  try {
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') { const r = await DeviceOrientationEvent.requestPermission(); if (r === 'denied') return false; }
+  } catch (e) { /* some browsers throw here but still deliver events: listen anyway and check for data */ }
+  if (!S.sens) { S.sens = true; addEventListener('deviceorientation', onOri, true); }
+  return true;
+}
+function onOri(e) {
+  if (e.alpha == null && e.beta == null) return;
+  S.got = true; S.o = { t: 'o', a: +(e.alpha || 0).toFixed(2), b: +(e.beta || 0).toFixed(2), g: +(e.gamma || 0).toFixed(2) };
+  const now = performance.now(); if (now - S.last < 14) return; S.last = now;
+  if (S.conn && S.conn.open) try { S.conn.send(S.o); } catch (er) { }
+}
+async function wake() { try { if ('wakeLock' in navigator) { S.lock = await navigator.wakeLock.request('screen'); } } catch (e) { } }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.conn) wake(); });
+
+// FIRE: each shot is a numbered event sent twice (the channel is unreliable); holding the button repeats
+function shoot() { if (!S.cal || !(S.conn && S.conn.open)) return; const m = { t: 'f', id: ++S.fid }; try { S.conn.send(m); } catch (e) { } setTimeout(() => { try { S.conn && S.conn.open && S.conn.send(m); } catch (e) { } }, 25); vib(S.ammo > 0 ? 16 : [8, 30, 8]); }
+const pad = $('pad');
+pad.addEventListener('touchstart', e => { e.preventDefault(); if (!S.cal) return; pad.classList.add('down'); shoot(); clearInterval(S.hold); S.hold = setInterval(shoot, 210); }, { passive: false });
+const up = e => { e.preventDefault(); pad.classList.remove('down'); clearInterval(S.hold); };
+pad.addEventListener('touchend', up, { passive: false }); pad.addEventListener('touchcancel', up, { passive: false });
+pad.addEventListener('mousedown', e => { if (!S.cal) return; pad.classList.add('down'); shoot(); });
+pad.addEventListener('mouseup', () => pad.classList.remove('down'));
+
+function connect() {
+  if (!window.Peer) { msg('Could not load the link library. Check the connection and reload.'); return; }
+  if (S.peer) S.peer.destroy();
+  msg('Connecting to the screen&hellip;'); $('main').disabled = true;
+  const p = new Peer(peerOpts()); S.peer = p;
+  p.on('open', () => {
+    const c = p.connect('steelraid-' + S.code, { reliable: false, serialization: 'json' }); S.conn = c;
+    const to = setTimeout(() => { if (!c.open) { msg('No answer from the screen. Check the <b>code</b> and that the game is open, then try again.'); $('main').disabled = false; $('main').textContent = 'Try again'; } }, 9000);
+    c.on('open', () => { clearTimeout(to); vib(40); wake(); $('codeBox').classList.add('hide'); $('main').disabled = false; $('main').textContent = 'Calibrate'; $('main').onclick = calibrate;
+      msg('Connected! Hold the phone <b>flat like a TV remote</b>, screen up, <b>top pointing at the middle of the screen</b>. Then tap <b>Calibrate</b> and keep still.'); });
+    c.on('data', onData);
+    c.on('close', () => { S.conn = null; S.cal = false; pad.classList.add('dis'); msg('Disconnected from the screen.'); $('main').textContent = 'Reconnect'; $('main').onclick = start; $('main').classList.remove('hide'); $('cal').classList.add('hide'); $('go').classList.add('hide'); $('game').classList.add('hide'); });
+  });
+  p.on('error', e => { msg(e.type === 'peer-unavailable' ? 'The screen with code <b>' + S.code + '</b> was not found. Check the code on the computer.' : 'Link problem (' + e.type + '). Try again.'); $('main').disabled = false; $('main').textContent = 'Try again'; $('main').onclick = start; if (!QS.get('c')) $('codeBox').classList.remove('hide'); });
+}
+// one-shot commands travel on the same unreliable channel as the motion stream: resend until the screen answers
+const CTL = { id: 0, want: null, iv: 0 };
+function sendCtl(t, ack, extra) {
+  clearInterval(CTL.iv); const m = Object.assign({ t, id: ++CTL.id }, extra || {}); CTL.want = ack; let n = 0;
+  const go = () => { if (!CTL.want || ++n > 25 || !(S.conn && S.conn.open)) { clearInterval(CTL.iv); if (CTL.want && n > 25) msg('The screen is not answering. Move closer to the Wi&#8209;Fi or reload both pages.'); return; } try { S.conn.send(m); } catch (e) { } };
+  go(); CTL.iv = setInterval(go, 250);
+}
+function gotAck(t) { if (CTL.want && CTL.want.includes(t)) { CTL.want = null; clearInterval(CTL.iv); } }
+const HINT = '<small>Point at the screen to aim &middot; tap FIRE &middot; <b>point the phone at the floor</b> to take cover and reload &middot; aim drifting? point at the middle and tap <b>Re-centre</b></small>';
+function onData(d) {
+  if (!d || !d.t) return;
+  gotAck(d.t);
+  if (d.t === 'busy') { msg('Another phone is already the blaster for this screen.'); }
+  else if (d.t === 'calok') { if (!S.cal) { S.cal = true; pad.classList.remove('dis'); $('main').classList.add('hide'); $('cal').classList.remove('hide'); $('go').classList.remove('hide'); msg('Ready! Tap <b>Start</b> here or on the computer.<br>' + HINT); } }
+  else if (d.t === 'lvl') { setHp(d.hp); setAmmo(d.n ?? 10); $('lv').textContent = 'L' + d.l; $('game').classList.remove('hide'); $('go').classList.add('hide'); msg('Level <b>' + d.l + '</b>. Shoot the robots!<br>' + HINT); }
+  else if (d.t === 'ammo') { setAmmo(d.n); }
+  else if (d.t === 'empty') { setAmmo(0); vib([20, 40, 20]); }
+  else if (d.t === 'hit') { vib(12); flashB('hit'); }
+  else if (d.t === 'kill') { vib([30, 30, 60]); flashB('kill'); }
+  else if (d.t === 'hurt') { vib(240); flashB('hurt'); setHp(d.hp); }
+  else if (d.t === 'heal') { vib([20, 20, 20]); setHp(d.hp); }
+  else if (d.t === 'cov') { document.body.classList.toggle('cov', !!d.on); if (d.on) vib(25); }
+  else if (d.t === 'clear') { vib([40, 40, 40]); }
+  else if (d.t === 'done') { vib([60, 40, 60, 40, 200]); msg('<b>Level clear!</b> Tap <b>Start</b> for the next one.'); $('go').classList.remove('hide'); $('go').textContent = 'Next level'; }
+  else if (d.t === 'win') { vib([60, 40, 60, 40, 300]); msg('<b>Victory!</b> The Titan is scrap metal. Tap <b>Start</b> to play again.'); $('go').classList.remove('hide'); $('go').textContent = 'Play again'; }
+  else if (d.t === 'lost') { vib([300, 100, 300]); msg('Defeated. Tap <b>Start</b> to try again.'); $('go').classList.remove('hide'); $('go').textContent = 'Try again'; }
+}
+function setHp(h) { if (h != null) $('hp').style.width = Math.max(0, h) + '%'; }
+function flashB(c) { document.body.classList.remove('hit', 'hurt', 'kill'); void document.body.offsetWidth; document.body.classList.add(c); }
+function noSensorsMsg() {
+  if (navigator.brave) return 'Brave is blocking the motion sensors (it does not show a pop&#8209;up). Tap the <b>icon left of the address</b> &rarr; <b>Site settings</b> &rarr; <b>Motion sensors</b> &rarr; <b>Allow</b>, then reload. Or open this page in Chrome.';
+  if (/Android/i.test(navigator.userAgent)) return 'No motion data. Android does not show a pop&#8209;up: tap the <b>icon left of the address</b> &rarr; <b>Permissions / Site settings</b> &rarr; allow <b>Motion sensors</b>, then reload.';
+  return 'This device does not send motion data. Use a phone with a gyroscope.';
+}
+function calibrate() {
+  if (!S.got) { msg(noSensorsMsg()); askSensors(); return; }
+  let n = 3; const el = $('count'); el.classList.remove('hide'); el.textContent = n; vib(20);
+  const iv = setInterval(() => { n--; if (n > 0) { el.textContent = n; vib(20); return; } clearInterval(iv); el.classList.add('hide');
+    if (S.o && S.conn && S.conn.open) sendCtl('cal', ['calok'], { o: S.o }); vib(120); }, 700);
+}
+async function start() {
+  if (!S.code) { S.code = $('codeIn').value.trim().toUpperCase(); if (S.code.length < 5) { msg('The code has 5 characters.'); return; } }
+  const ok = await askSensors(); if (!ok) { msg('Motion sensors were not allowed. On iPhone: reload and tap Connect, then <b>Allow</b>.'); return; }
+  try { if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => { }); } catch (e) { }
+  connect();
+}
+$('main').onclick = start;
+// quick re-centre: point at the middle of the screen and tap, no countdown
+$('cal').onclick = () => { if (S.cal && S.o && S.conn && S.conn.open) { sendCtl('cal', ['calok'], { o: S.o }); vib(60); msg('Re-centred.<br>' + HINT); } };
+$('go').onclick = () => { if (S.conn && S.conn.open) { sendCtl('start', ['lvl']); vib(30); msg('Starting&hellip;'); } };
+setTimeout(() => { if (S.sens && !S.got) msg(noSensorsMsg()); }, 4000);
+window.__phone = S;
+})();
+</script>
+</body></html>
