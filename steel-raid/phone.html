@@ -73,7 +73,7 @@ if (!window.isSecureContext) msg('This page must be opened over <b>https</b> for
 // ammo ring: 10 segments around the fire button
 (function () { const r = $('ring'); let h = ''; for (let i = 0; i < 10; i++) { const a0 = (i / 10) * Math.PI * 2 - Math.PI / 2 + .05, a1 = a0 + Math.PI * 2 / 10 - .1, R = 48;
   h += `<path id="s${i}" d="M${50 + Math.cos(a0) * R} ${50 + Math.sin(a0) * R} A${R} ${R} 0 0 1 ${50 + Math.cos(a1) * R} ${50 + Math.sin(a1) * R}" stroke="#6fe6ff" stroke-width="3.2" fill="none" stroke-linecap="round"/>`; } r.innerHTML = h; })();
-function setAmmo(n, w, c) { S.ammo = n; for (let i = 0; i < 10; i++) { const s = document.getElementById('s' + i); s.setAttribute('stroke', i < n ? (c || '#6fe6ff') : '#ffffff22'); } $('padS').textContent = w ? w : n > 0 ? 'tap to shoot' : 'point down to reload'; }
+function setAmmo(n, w, c) { S.ammo = n; S.wpn = w || ''; for (let i = 0; i < 10; i++) { const s = document.getElementById('s' + i); s.setAttribute('stroke', i < n ? (c || '#6fe6ff') : '#ffffff22'); } $('padS').textContent = w ? w : n > 0 ? 'tap to shoot' : 'point down to reload'; }
 setAmmo(10);
 
 async function askSensors() {
@@ -95,7 +95,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 // FIRE: each shot is a numbered event sent twice (the channel is unreliable); holding the button repeats
 function shoot() { if (!S.cal || !(S.conn && S.conn.open)) return; const m = { t: 'f', id: ++S.fid }; try { S.conn.send(m); } catch (e) { } setTimeout(() => { try { S.conn && S.conn.open && S.conn.send(m); } catch (e) { } }, 25); vib(S.ammo > 0 ? 16 : [8, 30, 8]); }
 const pad = $('pad');
-pad.addEventListener('touchstart', e => { e.preventDefault(); if (!S.cal) return; pad.classList.add('down'); shoot(); clearInterval(S.hold); S.hold = setInterval(shoot, 210); }, { passive: false });
+pad.addEventListener('touchstart', e => { e.preventDefault(); if (!S.cal) return; pad.classList.add('down'); shoot(); clearInterval(S.hold); S.hold = setInterval(shoot, /^SMG/.test(S.wpn) ? 200 : /^Shotgun/.test(S.wpn) ? 640 : 450); }, { passive: false });
 const up = e => { e.preventDefault(); pad.classList.remove('down'); clearInterval(S.hold); };
 pad.addEventListener('touchend', up, { passive: false }); pad.addEventListener('touchcancel', up, { passive: false });
 pad.addEventListener('mousedown', e => { if (!S.cal) return; pad.classList.add('down'); shoot(); });

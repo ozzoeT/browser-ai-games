@@ -140,7 +140,7 @@ label.opt{font-size:14px;color:#ccc;display:flex;align-items:center;gap:6px;curs
  </div>
  <div class="btns"><button class="btn" id="go">Start</button><button class="btn sec" id="mouse">Play with mouse</button>
   <label class="opt"><input type="checkbox" id="easy"> Easy mode (slower robots)</label></div>
- <div class="note">Phone and computer connect directly with WebRTC (encrypted, nothing is installed). Best on the same Wi&#8209;Fi. Mouse mode: move to aim, click to shoot (hold for rapid fire), hold <b>Space</b> or the <b>right button</b> to take cover and reload. <b>Shoot the glowing crates</b> to grab a shotgun, an SMG or a health kit.</div>
+ <div class="note">Phone and computer connect directly with WebRTC (encrypted, nothing is installed). Best on the same Wi&#8209;Fi. Mouse mode: move to aim, click to shoot (hold for slow auto fire; the SMG fires fast), hold <b>Space</b> or the <b>right button</b> to take cover and reload. <b>Shoot the glowing crates</b> to grab a shotgun, an SMG or a health kit.</div>
 </div></div>
 
 <div id="endP" class="ov hide"><div class="card" id="endC">
@@ -1668,8 +1668,21 @@ const GUNM = {
   cellOn: new THREE.MeshBasicMaterial({ color: new THREE.Color(.6, 3, 4) }), cellOff: new THREE.MeshBasicMaterial({ color: new THREE.Color(.03, .05, .06) })
 };
 const gunCells = [];
-{
-  const g = gunVis, m = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => mesh(geo, mat, g, x, y, z, rx, ry, rz, false);
+// three separate models; the gloved hand + sleeve on the grip is shared
+const GM = { blaster: new THREE.Group(), shotgun: new THREE.Group(), smg: new THREE.Group() };
+for (const k in GM) gunVis.add(GM[k]);
+const GM2 = {
+  wood: std({ color: 0x7a4524, roughness: .55, metalness: .05 }),
+  woodD: std({ color: 0x4a2814, roughness: .6 }),
+  gmet: std({ color: 0x2c2f35, metalness: .85, roughness: .32, envMapIntensity: 1.3 }),
+  shell: std({ color: 0xc0281c, roughness: .45 }), brass: std({ color: 0xd8a84a, metalness: 1, roughness: .25 }),
+  pur: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, .8, 4) }),
+  holo: new THREE.MeshBasicMaterial({ color: new THREE.Color(.9, .35, 1.6), transparent: true, opacity: .35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
+  orange: new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 1.4, .2) })
+};
+const mk = g => (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => mesh(geo, mat, g, x, y, z, rx, ry, rz, false);
+{ // BLASTER: rounded white sci-fi pistol, chrome barrel with glowing coils, 10 cells
+  const m = mk(GM.blaster);
   m(sbox(.074, .1, .3, .025), GUNM.shell, 0, 0, -.04);
   m(sbox(.06, .03, .28, .01), GUNM.dark, 0, .06, -.04);
   m(sbox(.078, .018, .22, .006), GUNM.acc, 0, -.03, -.06);
@@ -1680,27 +1693,61 @@ const gunCells = [];
   m(box(.012, .03, .06), GUNM.dark, 0, -.065, -.0);
   m(box(.01, .02, .01), GUNM.dark, 0, .085, -.16); m(box(.03, .02, .012), GUNM.dark, 0, .085, .08);
   for (let i = 0; i < 10; i++) gunCells.push(m(box(.004, .022, .016), GUNM.cellOn, -.038, .005, .07 - i * .021));
-  // gloved hand + sleeve
+  GM.blaster.userData.muz = new V3(0, .005, -.36);
+}
+const pumpG = new THREE.Group();
+{ // SHOTGUN: long pump-action, gunmetal and wood, red shells on the side, second hand on the pump
+  const m = mk(GM.shotgun);
+  m(sbox(.082, .115, .24, .02), GM2.gmet, 0, .01, -.03);                 // receiver
+  m(box(.084, .012, .2), GM2.orange, 0, -.03, -.03);                      // hot stripe
+  m(cyl(.024, .024, .56, 16), GM2.gmet, 0, .04, -.42, PI / 2);            // barrel
+  m(cyl(.029, .029, .03, 16), GUNM.chrome, 0, .04, -.69, PI / 2);         // muzzle ring
+  m(cyl(.019, .019, .44, 14), GM2.gmet, 0, -.012, -.36, PI / 2);          // magazine tube
+  m(box(.012, .012, .5), GUNM.dark, 0, .068, -.4); m(sbox(.01, .02, .01, .003), GM2.orange, 0, .08, -.66); // rib + bead
+  m(sbox(.06, .12, .08, .02), GM2.wood, 0, -.1, .07, .3);                 // grip
+  m(sbox(.065, .1, .2, .03), GM2.wood, 0, -.06, .22, .18);                // stock
+  m(box(.07, .1, .02), GUNM.dark, 0, -.075, .32, .18);                    // butt pad
+  for (let i = 0; i < 4; i++) { m(cyl(.011, .011, .05, 10), GM2.shell, -.047, .02 - (i % 2) * .028, -.08 + (i >> 1) * .06, PI / 2); m(cyl(.012, .012, .012, 10), GM2.brass, -.047, .02 - (i % 2) * .028, -.05 + (i >> 1) * .06, PI / 2); }
+  GM.shotgun.add(pumpG); pumpG.position.set(0, -.012, -.36);
+  const p = mk(pumpG);
+  p(sbox(.074, .066, .18, .025), GM2.wood, 0, 0, 0);
+  for (let i = 0; i < 5; i++) p(box(.076, .006, .008), GM2.woodD, 0, -.01, -.06 + i * .03);
+  p(sbox(.085, .08, .1, .035), GUNM.glove, -.01, -.045, .01);             // left hand on the pump
+  p(sbox(.1, .1, .32, .04), GUNM.sleeve, -.05, -.2, .1, 1.05, .25);       // left sleeve
+  GM.shotgun.userData.muz = new V3(0, .04, -.71);
+}
+const smgMag = new THREE.Group(), smgHolo = [];
+{ // SMG: compact black box, long curved mag, vented shroud, purple holo sight and light strips
+  const m = mk(GM.smg);
+  m(sbox(.07, .095, .27, .015), GM2.gmet, 0, .005, -.07);
+  m(sbox(.072, .012, .24, .004), GM2.pur, 0, -.025, -.07);                // light strip
+  m(box(.03, .02, .2), GUNM.dark, 0, .062, -.08);                          // top rail
+  m(box(.05, .045, .008), GUNM.dark, 0, .095, -.03); m(box(.05, .045, .008), GUNM.dark, 0, .095, -.12); // sight frame
+  for (const z of [-.03, -.12]) smgHolo.push(m(new THREE.PlaneGeometry(.042, .035), GM2.holo, 0, .097, z + (z < -.05 ? .005 : -.005)));
+  m(sbox(.062, .065, .2, .012), GUNM.dark, 0, .005, -.29);                 // shroud
+  for (let i = 0; i < 5; i++) m(box(.064, .03, .012), GM2.pur, 0, .005, -.22 - i * .035);
+  m(cyl(.016, .016, .05, 12), GUNM.chrome, 0, .005, -.41, PI / 2);
+  m(sbox(.034, .1, .04, .01), GUNM.dark, 0, -.08, -.28, -.15);             // foregrip
+  m(sbox(.05, .12, .065, .02), GUNM.dark, 0, -.1, .06, .28);               // grip
+  for (const sx of [-.025, .025]) m(box(.008, .008, .16), GUNM.chrome, sx, -.01, .14); m(box(.06, .06, .01), GUNM.chrome, 0, -.03, .22); // wire stock
+  GM.smg.add(smgMag); smgMag.position.set(0, -.05, -.13); smgMag.rotation.x = -.22;
+  const g = mk(smgMag); g(sbox(.034, .2, .055, .008), GM2.gmet, 0, -.1, 0); g(box(.036, .17, .008), GM2.pur, 0, -.1, -.026);
+  m(sbox(.08, .07, .09, .03), GUNM.glove, -.005, -.12, -.27);              // left hand on the foregrip
+  m(sbox(.1, .1, .3, .04), GUNM.sleeve, -.06, -.22, -.13, .9, .3);
+  GM.smg.userData.muz = new V3(0, .005, -.44);
+}
+{ // shared gloved hand + sleeve on the grip
+  const m = mk(gunVis);
   m(sbox(.09, .1, .1, .03), GUNM.glove, .004, -.095, .07, .28); m(sbox(.032, .05, .035, .012), GUNM.glove, -.03, -.05, .02, 0, 0, .4);
   m(sbox(.095, .1, .36, .04), GUNM.sleeve, .02, -.2, .27, .55);
-}
-// pickup weapon attachments, shown while that weapon is in hand
-const gunAtt = { shotgun: new THREE.Group(), smg: new THREE.Group() };
-{
-  const g = gunAtt.shotgun, m = (geo, mat, x, y, z, rx = 0) => mesh(geo, mat, g, x, y, z, rx, 0, 0, false);
-  for (const sx of [-.017, .017]) m(cyl(.016, .016, .34, 14), GUNM.dark, sx, -.045, -.2, PI / 2);
-  m(sbox(.07, .045, .13, .015), GUNM.acc, 0, -.07, -.19); m(cyl(.038, .038, .02, 16), GUNM.chrome, 0, -.045, -.37, PI / 2);
-  const s = gunAtt.smg, n = (geo, mat, x, y, z, rx = 0) => mesh(geo, mat, s, x, y, z, rx, 0, 0, false);
-  n(sbox(.04, .16, .05, .01), GUNM.dark, 0, -.11, -.08, -.15); n(box(.042, .02, .052), GUNM.acc, 0, -.04, -.08);
-  n(cyl(.03, .03, .2, 12), GUNM.dark, 0, .005, -.28, PI / 2); for (let i = 0; i < 4; i++) n(box(.062, .006, .02), GUNM.acc, 0, .005, -.21 - i * .045);
-  for (const k in gunAtt) { gunAtt[k].visible = false; gunVis.add(gunAtt[k]); }
 }
 gunVis.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
 const muzzle = new THREE.Object3D(); muzzle.position.set(0, .005, -.36); gunVis.add(muzzle);
 const mflash = new THREE.Sprite(new THREE.SpriteMaterial({ map: STAR, color: new THREE.Color(2, 4, 5), blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); mflash.visible = false; mflash.renderOrder = 10; scene.add(mflash);
 gunVis.scale.setScalar(.72);
 const GUN0 = new V3(.17, -.165, -.46), _gt = new V3(), _gm = new THREE.Matrix4(), _gq = new Q();
-const GS = { kick: 0, kv: 0, flashT: 9, sway: new V3() };
+const GS = { kick: 0, kv: 0, flashT: 9, sway: new V3(), wk: 'blaster', swap: 0, swapT: 0 };
+GM.shotgun.visible = GM.smg.visible = false;
 function updateGun(rdt) {
   const vis = (G.mode === 'fight' || G.mode === 'travel' || G.mode === 'clearing') && !(G.cine && G.cine.k !== 'boss');
   gun.visible = vis;
@@ -1710,14 +1757,18 @@ function updateGun(rdt) {
   GS.kv += (-GS.kick * 320 - GS.kv * 22) * rdt; GS.kick += GS.kv * rdt;
   const low = Math.max(G.cov, G.mode === 'travel' ? .8 : 0, G.mode === 'clearing' ? .6 : 0);
   const pos = _v.copy(GUN0); pos.x += AIM.x * .03; pos.y += AIM.y * .02 - low * .1; pos.z += GS.kick * .05;
-  pos.y += Math.sin(G.t * 1.6) * .004 + (G.mode === 'travel' ? Math.abs(Math.sin(G.t * 5.2)) * .012 : 0);
+  pos.y -= (GS.swap || 0) * .28; pos.y += Math.sin(G.t * 1.6) * .004 + (G.mode === 'travel' ? Math.abs(Math.sin(G.t * 5.2)) * .012 : 0);
   gun.position.lerp(pos, damp(20, rdt));
   _gm.lookAt(gun.position, _gt, Y); _gq.setFromRotationMatrix(_gm);
   // lowered / reloading: tilt the gun and roll it to show the cells
   const tilt = new Q().setFromEuler(new THREE.Euler(-low * .5 + GS.kick * .22, low * .3, low * .7 + (G.reloadT > 0 ? Math.sin(G.reloadT * 14) * .05 : 0)));
   _gq.multiply(tilt);
   gun.quaternion.slerp(_gq, damp(18, rdt));
-  for (const k in gunAtt) gunAtt[k].visible = !!G.wpn && G.wpn.k === k;
+  const wk = G.wpn ? G.wpn.k : 'blaster';
+  if (GS.wk !== wk) { if (GS.swap > .5) { for (const k in GM) GM[k].visible = k === wk; muzzle.position.copy(GM[wk].userData.muz); GS.wk = wk; GS.swapT = 0; } else GS.swapT = 1; }
+  GS.swapT = Math.max(0, (GS.swapT || 0) - rdt * 2.2); GS.swap = lerp(GS.swap || 0, GS.swapT > 0 || GS.wk !== wk ? 1 : 0, damp(GS.wk !== wk ? 22 : 9, rdt));
+  const ps = G.t - (G.lastShot || -9); pumpG.position.z = -.36 + (G.wpn && G.wpn.k === 'shotgun' && ps > .22 && ps < .55 ? Math.sin((ps - .22) / .33 * PI) * .09 : 0);
+  GM2.holo.opacity = .3 + Math.exp(-ps * 12) * .5 + Math.sin(G.t * 40) * .03;
   for (let i = 0; i < gunCells.length; i++) gunCells[i].material = i < G.ammo ? GUNM.cellOn : GUNM.cellOff;
   const heat = Math.exp(-(G.t - (G.lastShot || -9)) * 4);
   GUNM.coil.color.setRGB(.12 + heat * 2.5, .6 + heat * 3, .9 + heat * 2.4);
@@ -1726,7 +1777,7 @@ function updateGun(rdt) {
 }
 // Weapons: the blaster (10 cells, reloads in cover) plus pickup guns with limited ammo; when they run dry you are back on the blaster.
 const WPN = {
-  blaster: { name: 'Blaster', cd: .12, auto: .2, pellets: 1, spread: 0, dmg: 1 },
+  blaster: { name: 'Blaster', cd: .12, auto: .45, pellets: 1, spread: 0, dmg: 1 },
   shotgun: { name: 'Shotgun', max: 8, cd: .62, auto: .62, pellets: 8, spread: .075, dmg: .55, col: '#ff8a2a', acc: 0xff7a1a },
   smg: { name: 'SMG', max: 45, cd: .055, auto: .06, pellets: 1, spread: .022, dmg: .55, col: '#c77dff', acc: 0x9a4dff }
 };
