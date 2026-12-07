@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b0d16">
+<title>Tilt Rally – phone wheel</title>
+<meta name="description" content="The controller of Tilt Rally: your phone becomes the steering wheel.">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#0b0d16;color:#fff;font-family:"Trebuchet MS","Segoe UI",Roboto,system-ui,sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;overflow:hidden}
+.hide{display:none!important}
+#app{position:fixed;inset:0;display:grid;grid-template-columns:24% 1fr 26%;grid-template-rows:auto 1fr;gap:10px;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+ background:radial-gradient(ellipse at 50% 60%,#1d2340 0%,#0b0d16 70%)}
+#top{grid-column:1/4;display:flex;align-items:center;gap:12px;min-height:34px}
+#chip{font-weight:900;font-size:16px;padding:4px 12px;border-radius:8px;color:#111;background:#555;letter-spacing:.08em}
+#msg{flex:1;font-size:14px;color:#cfd6e6;line-height:1.3}
+#msg b{color:#fff}
+#posBox{font-weight:900;font-style:italic;font-size:30px;line-height:1}
+#posBox small{font-size:.45em;font-style:normal;opacity:.8}
+#lapBox{font-weight:800;font-size:16px;color:#cfd6e6}
+.pad{border:0;border-radius:22px;font:inherit;font-weight:900;letter-spacing:.08em;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:22px;touch-action:none;
+ box-shadow:inset 0 -8px 0 #0004,0 8px 24px #0006;transition:transform .05s,filter .08s}
+.pad small{font-size:11px;font-weight:700;opacity:.85;letter-spacing:.04em;text-align:center;padding:0 6px}
+.pad.down{transform:scale(.96);filter:brightness(1.35)}
+#brake{background:linear-gradient(#ff7a6a,#c8321f)}
+#right{display:flex;flex-direction:column;gap:10px;min-height:0}
+#gas{flex:1;background:linear-gradient(#6dff9c,#18a84a);color:#062}
+#gas.auto{background:linear-gradient(#3a5a46,#26402f);color:#9fdcaf}
+#nitro{height:34%;background:linear-gradient(#7fe8ff,#7a5cff);position:relative;overflow:hidden}
+#nitro i{position:absolute;left:0;bottom:0;height:7px;background:#fff;box-shadow:0 0 10px #fff;width:0;transition:width .2s}
+#nitro.full{animation:pulse .6s infinite alternate}
+@keyframes pulse{to{filter:brightness(1.4)}}
+#mid{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:0;position:relative}
+#wheel{width:min(46vh,100%);aspect-ratio:1;max-height:62vh;transition:transform .05s linear}
+#steerBtns{position:absolute;inset:0;display:flex;gap:8px}
+#steerBtns .pad{flex:1;background:linear-gradient(#4a5270,#2c3248);font-size:34px}
+#spd{font-size:15px;color:#aab3c6;font-weight:700}
+.row{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
+.btn{border:0;border-radius:12px;padding:10px 16px;font:inherit;font-weight:900;letter-spacing:.05em;font-size:15px;background:#ffd23a;color:#1a1400}
+.btn.sec{background:#2a3040;color:#fff}
+.btn.on{background:#3dff7a;color:#062}
+#picker{display:flex;align-items:center;gap:10px;width:100%;justify-content:center}
+#picker .arr{width:54px;height:72px;font-size:28px;border-radius:14px;border:0;background:#2a3040;color:#fff;font-weight:900}
+#carBox{flex:1;max-width:300px;text-align:center;background:#ffffff0c;border:2px solid #ffffff22;border-radius:16px;padding:8px 12px}
+#carN{font-size:26px;font-weight:900;letter-spacing:.06em}
+#carT{font-size:12px;color:#9aa3b8;margin-bottom:6px}
+.st{display:flex;align-items:center;gap:8px;font-size:11px;color:#9aa3b8;letter-spacing:.1em;font-weight:700}
+.st span{width:54px;text-align:right}
+.st b{flex:1;height:7px;border-radius:4px;background:#ffffff1a;overflow:hidden}
+.st b i{display:block;height:100%;background:linear-gradient(90deg,#ffd23a,#ff5d7a)}
+#conn{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;text-align:center;background:radial-gradient(ellipse at 50% 40%,#232a4a,#0b0d16 75%)}
+#conn h1{margin:0;font-size:46px;font-weight:900}
+#conn h1 span{background:linear-gradient(90deg,#ffd23a,#ff5d7a,#c48bff);-webkit-background-clip:text;background-clip:text;color:transparent}
+#cmsg{max-width:440px;color:#cfd6e6;font-size:15px;line-height:1.45}
+#codeIn{font:inherit;font-size:30px;font-weight:900;letter-spacing:10px;text-transform:uppercase;text-align:center;width:220px;padding:8px;background:#000;color:#ffd23a;border:1px solid #555;border-radius:10px}
+#connect{font-size:20px;padding:14px 34px}
+#rotate{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:#0b0d16;font-size:20px;font-weight:800;text-align:center;padding:30px;z-index:5}
+#rotate svg{width:90px;animation:rot 1.6s ease-in-out infinite}
+@keyframes rot{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+@media (orientation:portrait){body.live #rotate{display:flex}}
+body.hit #app{animation:hitf .18s}
+@keyframes hitf{0%{background:#5a1a10}}
+</style></head><body>
+<div id="app">
+ <div id="top"><span id="chip">P?</span><div id="msg">Connecting&hellip;</div><div id="lapBox"></div><div id="posBox"></div></div>
+ <button class="pad" id="brake">BRAKE<small>hold while steering<br>to drift</small></button>
+ <div id="mid">
+  <div id="lobbyBox">
+   <div id="picker"><button class="arr" id="prev">&#9664;</button><div id="carBox"><div id="carN">CAR</div><div id="carT"></div><div id="stats"></div></div><button class="arr" id="next">&#9654;</button></div>
+   <div class="row" style="margin-top:10px"><button class="btn sec" id="ready">Ready?</button><button class="btn" id="go">Start race</button></div>
+  </div>
+  <div id="raceBox" class="hide" style="display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;height:100%;justify-content:center;position:relative">
+   <svg id="wheel" viewBox="-50 -50 100 100"><circle r="44" fill="none" stroke="#e8ecf4" stroke-width="9"/><circle r="44" fill="none" stroke="#0006" stroke-width="2"/>
+    <path d="M-40 4 Q0 -6 40 4 L36 14 Q0 6 -36 14Z" fill="#e8ecf4"/><path d="M-7 10 L7 10 L5 40 L-5 40Z" fill="#e8ecf4"/><circle r="11" fill="#2a3040" stroke="#e8ecf4" stroke-width="3"/>
+    <rect id="mark" x="-4" y="-49" width="8" height="10" rx="2" fill="#ff4d5e"/></svg>
+   <div id="steerBtns" class="hide"><button class="pad" id="sl">&#9664;</button><button class="pad" id="sr">&#9654;</button></div>
+   <div id="spd"></div>
+  </div>
+  <div class="row" id="tools"><button class="btn sec" id="center">Centre wheel</button><button class="btn sec" id="auto">Auto gas: off</button></div>
+ </div>
+ <div id="right"><button class="pad" id="nitro">NITRO<i></i></button><button class="pad" id="gas">GAS</button></div>
+</div>
+<div id="conn">
+ <h1>Tilt <span>Rally</span></h1>
+ <div id="cmsg">Your phone is the steering wheel. Tap <b>Connect</b> and allow the motion sensors.</div>
+ <input id="codeIn" class="hide" maxlength="5" placeholder="CODE" autocomplete="off">
+ <button class="btn" id="connect">Connect</button>
+</div>
+<div id="rotate"><svg viewBox="0 0 60 100"><rect x="5" y="5" width="50" height="90" rx="8" fill="none" stroke="#fff" stroke-width="5"/><circle cx="30" cy="84" r="4" fill="#fff"/></svg>Turn your phone sideways<br><small style="font-weight:600;color:#9aa3b8">and hold it like a steering wheel</small></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id), QS = new URLSearchParams(location.search);
+// same list as the game (index.html CARDEF)
+const CARS = [['BLAZE', 'pure speed', 60, 21, 1, 1], ['VOLT', 'future racer', 58, 24, .96, .95], ['STRIKER', 'all-rounder', 57, 23, 1.06, 1], ['ZIP', 'quick off the line', 54, 28, 1.1, .9],
+  ['PATROL', 'heavy hitter', 57, 21, 1, 1.3], ['CABBIE', 'sticks to the road', 54, 23, 1.2, 1.1], ['BOULDER', 'pushes others around', 54, 22, 1.04, 1.45], ['BIG RED', 'unstoppable', 52, 20, .98, 1.9]];
+const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem('tiltrally.' + k); localStorage.setItem('tiltrally.' + k, v); } catch (e) { return null; } };
+let devId = ls('dev'); if (!devId) { devId = Math.random().toString(36).slice(2, 12); ls('dev', devId); }
+const S = { code: (QS.get('c') || '').toUpperCase(), peer: null, conn: null, c: -1, r: false, go: 0, s: 0, g: 0, b: 0, n: 0, auto: ls('auto') === '1',
+  raw: null, ref: null, manual: false, got: false, tilt: true, tl: 0, tr: 0, mode: '', slot: -1, nit: 0, lastSt: 0 };
+const msg = h => $('msg').innerHTML = h, cmsg = h => $('cmsg').innerHTML = h;
+const vib = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) { } };
+const wrap = a => { a = (a + 180) % 360; if (a < 0) a += 360; return a - 180; };
+function peerOpts() { const ps = QS.get('ps'); if (!ps) return { debug: 0 }; const [host, port] = ps.split(':'); return { host, port: +port || 9000, path: '/', secure: location.protocol === 'https:', debug: 0 }; }
+if (!S.code) { $('codeIn').classList.remove('hide'); cmsg('Type the <b>code</b> shown on the big screen, then tap <b>Connect</b>.'); }
+if (!window.isSecureContext) cmsg('This page must be opened over <b>https</b> for the motion sensors to work.');
+
+// ---------- tilt: the angle of gravity in the screen plane, like turning a wheel ----------
+function onMotion(e) {
+  const g = e.accelerationIncludingGravity; if (!g || g.x == null || (Math.abs(g.x) + Math.abs(g.y) < 2)) return;
+  S.got = true; const raw = Math.atan2(g.x, g.y) * 180 / Math.PI;
+  S.raw = S.raw == null ? raw : S.raw + wrap(raw - S.raw) * .4;
+}
+function orientAngle() { const o = screen.orientation; return o && typeof o.angle === 'number' ? o.angle : (window.orientation || 0); }
+addEventListener('orientationchange', () => { S.manual = false; });
+function steerNow() {
+  if (!S.tilt) return (S.tr ? 1 : 0) - (S.tl ? 1 : 0);
+  if (S.raw == null) return 0;
+  // until the player centres by hand: rest position = the nearer of the two "held sideways" angles (works on Android and iPhone)
+  if (!S.manual) { const a = orientAngle(), c1 = a, c2 = a + 180; S.ref = Math.abs(wrap(S.raw - c1)) < Math.abs(wrap(S.raw - c2)) ? c1 : c2; }
+  const d = -wrap(S.raw - S.ref), m = Math.max(0, Math.abs(d) - 2.5);
+  return Math.max(-1, Math.min(1, Math.sign(d) * m / 30));
+}
+async function askSensors() {
+  try { if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') { const r = await DeviceMotionEvent.requestPermission(); if (r === 'denied') return false; } } catch (e) { }
+  addEventListener('devicemotion', onMotion, true); return true;
+}
+
+// ---------- buttons ----------
+function hold(el, key) {
+  const on = e => { e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch (er) { } S[key] = 1; el.classList.add('down'); vib(8); };
+  const off = e => { e.preventDefault(); S[key] = 0; el.classList.remove('down'); };
+  el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); el.addEventListener('lostpointercapture', off);
+  el.addEventListener('contextmenu', e => e.preventDefault());
+}
+hold($('gas'), 'g'); hold($('brake'), 'b'); hold($('nitro'), 'n'); hold($('sl'), 'tl'); hold($('sr'), 'tr');
+const tap = (id, fn) => $(id).addEventListener('click', e => { e.preventDefault(); fn(); });
+tap('prev', () => { S.c = (Math.max(0, S.c) + CARS.length - 1) % CARS.length; S.r = false; drawCar(); vib(10); });
+tap('next', () => { S.c = (Math.max(0, S.c) + 1) % CARS.length; S.r = false; drawCar(); vib(10); });
+tap('ready', () => { S.r = !S.r; drawCar(); vib(20); });
+tap('go', () => { S.go++; vib(30); msg('Starting&hellip;'); });
+tap('center', () => { if (S.raw != null) { S.ref = S.raw; S.manual = true; vib(40); } });
+tap('auto', () => { S.auto = !S.auto; ls('auto', S.auto ? '1' : '0'); drawAuto(); });
+function drawAuto() { $('auto').textContent = 'Auto gas: ' + (S.auto ? 'on' : 'off'); $('auto').classList.toggle('on', S.auto); $('gas').classList.toggle('auto', S.auto); $('gas').innerHTML = S.auto ? 'AUTO<small>gas is on</small>' : 'GAS'; }
+drawAuto();
+function drawCar() {
+  const k = Math.max(0, S.c), d = CARS[k]; $('carN').textContent = d[0]; $('carT').textContent = d[1];
+  const bar = (n, v) => `<div class="st"><span>${n}</span><b><i style="width:${Math.round(v * 100)}%"></i></b></div>`;
+  $('stats').innerHTML = bar('SPEED', (d[2] - 48) / 13) + bar('ACCEL', (d[3] - 17) / 12) + bar('GRIP', (d[4] - .9) / .32) + bar('WEIGHT', (d[5] - .7) / 1.25);
+  $('ready').textContent = S.r ? 'Ready ✓' : 'Ready?'; $('ready').classList.toggle('on', S.r);
+}
+
+// ---------- link ----------
+function connect() {
+  if (!window.Peer) { cmsg('Could not load the link library. Check the connection and reload.'); return; }
+  if (S.peer) S.peer.destroy();
+  cmsg('Connecting to the screen&hellip;'); $('connect').disabled = true;
+  const p = new Peer(peerOpts()); S.peer = p;
+  p.on('open', () => {
+    const c = p.connect('tiltrally-' + S.code, { reliable: false, serialization: 'json' }); S.conn = c;
+    const to = setTimeout(() => { if (!c.open) { cmsg('No answer from the screen. Check the <b>code</b> and that the game is open, then try again.'); $('connect').disabled = false; $('connect').textContent = 'Try again'; } }, 9000);
+    c.on('open', () => { clearTimeout(to); vib(40); wake(); $('conn').classList.add('hide'); document.body.classList.add('live'); $('connect').disabled = false; msg('Connected!');
+      setTimeout(() => { if (!S.got) { S.tilt = false; $('steerBtns').classList.remove('hide'); $('center').classList.add('hide'); msg('No motion sensors: steer with the <b>arrows</b>.'); } }, 2500); });
+    c.on('data', onData);
+    c.on('close', () => { S.conn = null; document.body.classList.remove('live'); $('conn').classList.remove('hide'); cmsg('Disconnected from the screen.'); $('connect').textContent = 'Reconnect'; });
+  });
+  p.on('error', e => { cmsg(e.type === 'peer-unavailable' ? 'The screen with code <b>' + S.code + '</b> was not found. Check the code on the big screen.' : 'Link problem (' + e.type + '). Try again.'); $('connect').disabled = false; $('connect').textContent = 'Try again'; });
+}
+async function wake() { try { if ('wakeLock' in navigator) await navigator.wakeLock.request('screen'); } catch (e) { } }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.conn) wake(); });
+$('connect').onclick = async () => {
+  if (!S.code) { S.code = $('codeIn').value.trim().toUpperCase(); if (S.code.length < 5) { cmsg('The code has 5 characters.'); return; } }
+  await askSensors();
+  try { const fs = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); if (fs) fs.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => { })).catch(() => { }); } catch (e) { }
+  connect();
+};
+// the input stream: state, not events, so a lost packet does not matter
+setInterval(() => {
+  S.s = steerNow();
+  $('wheel').style.transform = 'rotate(' + (S.s * 90).toFixed(1) + 'deg)';
+  if (!(S.conn && S.conn.open)) return;
+  const racing = S.mode === 'race' || S.mode === 'count';
+  try { S.conn.send({ t: 'i', id: devId, s: +S.s.toFixed(3), g: (S.g || (S.auto && racing && !S.b)) ? 1 : 0, b: S.b, n: S.n, c: S.c, r: S.r, go: S.go }); } catch (e) { }
+  if (performance.now() - S.lastSt > 2500 && S.lastSt) msg('The screen is not answering&hellip;');
+}, 33);
+
+const FX = { bump: [40], wall: [25], boost: [15, 30, 15], land: [50], lap: [30, 50, 30], fin: [80, 60, 200] };
+function onData(d) {
+  if (!d || !d.t) return;
+  if (d.t === 'full') { msg('<b>4 players</b> are already in. Wait for the next race.'); return; }
+  if (d.t === 'fx') { vib(FX[d.k] || 20); if (d.k === 'bump' || d.k === 'wall') { document.body.classList.remove('hit'); void document.body.offsetWidth; document.body.classList.add('hit'); } return; }
+  if (d.t !== 'st') return;
+  S.lastSt = performance.now();
+  if (S.slot !== d.p) { S.slot = d.p; $('chip').textContent = 'P' + (d.p + 1); $('chip').style.background = d.col; $('mark').setAttribute('fill', d.col); vib([30, 40, 30]); }
+  if (S.c < 0) { S.c = d.car; drawCar(); }
+  if (d.mode !== S.mode) {
+    const was = S.mode; S.mode = d.mode; const lobby = d.mode === 'lobby', res = d.mode === 'results';
+    $('lobbyBox').classList.toggle('hide', !lobby); $('raceBox').classList.toggle('hide', lobby || res);
+    if (res) { $('lobbyBox').classList.remove('hide'); $('picker').classList.add('hide'); $('ready').classList.add('hide'); $('go').textContent = 'Race again'; }
+    else { $('picker').classList.remove('hide'); $('ready').classList.remove('hide'); $('go').textContent = 'Start race'; }
+    if (lobby) { S.r = false; drawCar(); $('posBox').textContent = ''; $('lapBox').textContent = ''; msg('Pick your car on <b>' + d.track + '</b>, then <b>Start race</b> (here or on the screen).'); }
+    if (d.mode === 'count') msg('Get ready&hellip; hold <b>GAS</b> right at the start for a boost!');
+    if (d.mode === 'race' && was === 'count') msg('Tilt to steer &middot; <b>BRAKE + steer</b> to drift &middot; <b>NITRO</b> when the bar is full');
+    if (res) msg(d.fin ? 'You finished <b>' + ord(d.fin) + '</b>! Tap <b>Race again</b>, or wait for the screen.' : 'Race over. Tap <b>Race again</b>.');
+  }
+  if ((d.mode === 'race' || d.mode === 'count') && !d.pos) msg('A race is on: you join the <b>next one</b>.');
+  if (d.mode !== 'lobby' && d.pos) {
+    $('posBox').innerHTML = d.pos + '<small>' + ord(d.pos).slice(-2) + ' / ' + d.n + '</small>'; $('lapBox').textContent = d.fin ? 'FINISHED' : 'LAP ' + d.lap + '/' + d.laps;
+    $('spd').textContent = d.spd + ' km/h'; S.nit = d.nit; $('nitro').querySelector('i').style.width = Math.round(d.nit * 100) + '%'; $('nitro').classList.toggle('full', d.nit > .98);
+  }
+}
+const ord = n => n + (n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th');
+drawCar();
+if (QS.get('auto') && S.code) $('connect').onclick();   // test hook: connect straight away
+// test hook: ?mock=lobby|race shows the controller with made-up screen data (layout check, no link)
+if (QS.get('mock')) { $('conn').classList.add('hide'); document.body.classList.add('live'); const m = QS.get('mock');
+  onData({ t: 'st', p: 1, col: '#2fa8ff', car: 2, rdy: false, mode: m, track: 'SUNNY BAY', n: 6, pos: 2, lap: 2, laps: 3, nit: .7, spd: 187, fin: 0 }); S.raw = 70; S.manual = true; S.ref = 90; }
+window.__phone = S;
+})();
+</script>
+</body></html>
