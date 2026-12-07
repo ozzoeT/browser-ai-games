@@ -84,6 +84,7 @@ body.hit #app{animation:hitf .18s}
  <div id="cmsg">Your phone is the steering wheel. Tap <b>Connect</b> and allow the motion sensors.</div>
  <input id="codeIn" class="hide" maxlength="5" placeholder="CODE" autocomplete="off">
  <button class="btn" id="connect">Connect</button>
+ <div id="diag" style="font:12px monospace;color:#7d879c;max-width:92vw;word-break:break-all"></div>
 </div>
 <div id="rotate"><svg viewBox="0 0 60 100"><rect x="5" y="5" width="50" height="90" rx="8" fill="none" stroke="#fff" stroke-width="5"/><circle cx="30" cy="84" r="4" fill="#fff"/></svg>Turn your phone sideways<br><small style="font-weight:600;color:#9aa3b8">and hold it like a steering wheel</small></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
@@ -160,17 +161,21 @@ function connect(attempt) {
     $('connect').disabled = false; $('connect').textContent = 'Try again'; if (!QS.get('c')) $('codeIn').classList.remove('hide'); };
   cmsg('Connecting to screen <b>' + S.code + '</b>&hellip;' + (attempt > 1 ? ' (attempt ' + attempt + ' of 3)' : '')); $('connect').disabled = true;
   const p = new Peer(peerOpts()); S.peer = p; let done = false;
+  const D = ['v2', 'try ' + attempt, 'code ' + S.code]; const diag = x => { if (x) D.push(x); $('diag').textContent = D.join(' · '); }; diag();
+  p.on('disconnected', () => diag('server lost'));
   const to0 = setTimeout(() => { if (!done) { done = true; fail('Could not reach the link server.'); } }, 10000);
   p.on('open', () => {
-    clearTimeout(to0);
+    clearTimeout(to0); diag('server ok');
     const c = p.connect('tiltrally-' + S.code, { reliable: false, serialization: 'json' }); S.conn = c;
+    let last = ''; const iv = setInterval(() => { const pc = c.peerConnection; const st = pc ? pc.signalingState + '/' + pc.iceConnectionState + '/' + pc.iceGatheringState : 'no pc'; if (st !== last) { last = st; diag(st); } if (done) clearInterval(iv); }, 300);
+    c.on('error', e => diag('conn err ' + (e && (e.type || e.message))));
     const to = setTimeout(() => { if (!c.open && !done) { done = true; fail('The screen was found but the direct link did not open (network blocks it).'); } }, 12000);
     c.on('open', () => { done = true; clearTimeout(to); vib(40); wake(); $('conn').classList.add('hide'); document.body.classList.add('live'); $('connect').disabled = false; msg('Connected!');
       setTimeout(() => { if (!S.got) { S.tilt = false; $('steerBtns').classList.remove('hide'); $('center').classList.add('hide'); msg('No motion sensors: steer with the <b>arrows</b>.'); } }, 2500); });
     c.on('data', onData);
     c.on('close', () => { S.conn = null; document.body.classList.remove('live'); $('conn').classList.remove('hide'); cmsg('Disconnected from the screen.'); $('connect').textContent = 'Reconnect'; });
   });
-  p.on('error', e => { if (done) return; done = true; clearTimeout(to0);
+  p.on('error', e => { diag('err ' + e.type); if (done) return; done = true; clearTimeout(to0);
     if (e.type === 'peer-unavailable') { cmsg('No game screen with code <b>' + S.code + '</b>. Check the code on the computer (it changes every time the game page is reloaded).'); $('connect').disabled = false; $('connect').textContent = 'Try again'; $('codeIn').classList.remove('hide'); $('codeIn').value = S.code; S.code = ''; return; }
     fail('Link problem (' + e.type + ').'); });
 }
