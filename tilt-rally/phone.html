@@ -151,25 +151,33 @@ function drawCar() {
 }
 
 // ---------- link ----------
-function connect() {
-  if (!window.Peer) { cmsg('Could not load the link library. Check the connection and reload.'); return; }
-  if (S.peer) S.peer.destroy();
-  cmsg('Connecting to the screen&hellip;'); $('connect').disabled = true;
-  const p = new Peer(peerOpts()); S.peer = p;
+function connect(attempt) {
+  attempt = attempt || 1;
+  if (!window.Peer) { cmsg('Could not load the link library. Check the internet connection and reload.'); return; }
+  if (S.peer) try { S.peer.destroy(); } catch (e) { }
+  const fail = why => { if (attempt < 3) { cmsg('Connecting to screen <b>' + S.code + '</b>&hellip; (attempt ' + (attempt + 1) + ' of 3)'); setTimeout(() => connect(attempt + 1), 800); return; }
+    cmsg(why + '<br><small>Code: <b>' + S.code + '</b>. Keep the game open on the computer, with the phone and the computer on the internet, then tap Try again.</small>');
+    $('connect').disabled = false; $('connect').textContent = 'Try again'; if (!QS.get('c')) $('codeIn').classList.remove('hide'); };
+  cmsg('Connecting to screen <b>' + S.code + '</b>&hellip;' + (attempt > 1 ? ' (attempt ' + attempt + ' of 3)' : '')); $('connect').disabled = true;
+  const p = new Peer(peerOpts()); S.peer = p; let done = false;
+  const to0 = setTimeout(() => { if (!done) { done = true; fail('Could not reach the link server.'); } }, 10000);
   p.on('open', () => {
+    clearTimeout(to0);
     const c = p.connect('tiltrally-' + S.code, { reliable: false, serialization: 'json' }); S.conn = c;
-    const to = setTimeout(() => { if (!c.open) { cmsg('No answer from the screen. Check the <b>code</b> and that the game is open, then try again.'); $('connect').disabled = false; $('connect').textContent = 'Try again'; } }, 9000);
-    c.on('open', () => { clearTimeout(to); vib(40); wake(); $('conn').classList.add('hide'); document.body.classList.add('live'); $('connect').disabled = false; msg('Connected!');
+    const to = setTimeout(() => { if (!c.open && !done) { done = true; fail('The screen was found but the direct link did not open (network blocks it).'); } }, 12000);
+    c.on('open', () => { done = true; clearTimeout(to); vib(40); wake(); $('conn').classList.add('hide'); document.body.classList.add('live'); $('connect').disabled = false; msg('Connected!');
       setTimeout(() => { if (!S.got) { S.tilt = false; $('steerBtns').classList.remove('hide'); $('center').classList.add('hide'); msg('No motion sensors: steer with the <b>arrows</b>.'); } }, 2500); });
     c.on('data', onData);
     c.on('close', () => { S.conn = null; document.body.classList.remove('live'); $('conn').classList.remove('hide'); cmsg('Disconnected from the screen.'); $('connect').textContent = 'Reconnect'; });
   });
-  p.on('error', e => { cmsg(e.type === 'peer-unavailable' ? 'The screen with code <b>' + S.code + '</b> was not found. Check the code on the big screen.' : 'Link problem (' + e.type + '). Try again.'); $('connect').disabled = false; $('connect').textContent = 'Try again'; });
+  p.on('error', e => { if (done) return; done = true; clearTimeout(to0);
+    if (e.type === 'peer-unavailable') { cmsg('No game screen with code <b>' + S.code + '</b>. Check the code on the computer (it changes every time the game page is reloaded).'); $('connect').disabled = false; $('connect').textContent = 'Try again'; $('codeIn').classList.remove('hide'); $('codeIn').value = S.code; S.code = ''; return; }
+    fail('Link problem (' + e.type + ').'); });
 }
 async function wake() { try { if ('wakeLock' in navigator) await navigator.wakeLock.request('screen'); } catch (e) { } }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.conn) wake(); });
 $('connect').onclick = async () => {
-  if (!S.code) { S.code = $('codeIn').value.trim().toUpperCase(); if (S.code.length < 5) { cmsg('The code has 5 characters.'); return; } }
+  if (!S.code || !$('codeIn').classList.contains('hide') && $('codeIn').value.trim()) { S.code = $('codeIn').value.trim().toUpperCase(); if (S.code.length < 5) { cmsg('The code has 5 characters.'); return; } }
   await askSensors();
   try { const fs = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); if (fs) fs.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => { })).catch(() => { }); } catch (e) { }
   connect();
