@@ -75,7 +75,7 @@ body.hit #app{animation:hitf .18s}
    <div id="steerBtns" class="hide"><button class="pad" id="sl">&#9664;</button><button class="pad" id="sr">&#9654;</button></div>
    <div id="spd"></div>
   </div>
-  <div class="row" id="tools"><button class="btn sec" id="center">Centre wheel</button><button class="btn sec" id="auto">Auto gas: off</button></div>
+  <div class="row" id="tools"><button class="btn sec" id="center">Centre wheel</button><button class="btn sec" id="auto">Auto gas: off</button><button class="btn sec" id="sens">Steering: soft</button></div>
  </div>
  <div id="right"><button class="pad" id="nitro">NITRO<i></i></button><button class="pad" id="gas">GAS</button></div>
 </div>
@@ -119,8 +119,9 @@ function steerNow() {
   if (S.raw == null) return 0;
   // until the player centres by hand: rest position = the nearer of the two "held sideways" angles (works on Android and iPhone)
   if (!S.manual) { const a = orientAngle(), c1 = a, c2 = a + 180; S.ref = Math.abs(wrap(S.raw - c1)) < Math.abs(wrap(S.raw - c2)) ? c1 : c2; }
-  const d = -wrap(S.raw - S.ref), m = Math.max(0, Math.abs(d) - 2.5);
-  return Math.max(-1, Math.min(1, Math.sign(d) * m / 30));
+  // dead zone around the centre, full lock at SENS[k].lock degrees, and an expo curve so small tilts make small corrections
+  const k = SENS[S.sens] || SENS.soft, d = -wrap(S.raw - S.ref), m = Math.max(0, Math.abs(d) - k.dz), x = Math.min(1, m / k.lock);
+  return Math.sign(d) * (k.ex * x * x * x + (1 - k.ex) * x);
 }
 async function askSensors() {
   try { if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') { const r = await DeviceMotionEvent.requestPermission(); if (r === 'denied') return false; } } catch (e) { }
@@ -141,6 +142,10 @@ tap('next', () => { S.c = (Math.max(0, S.c) + 1) % CARS.length; S.r = false; dra
 tap('ready', () => { S.r = !S.r; drawCar(); vib(20); });
 tap('go', () => { S.go++; vib(30); msg('Starting&hellip;'); });
 tap('center', () => { if (S.raw != null) { S.ref = S.raw; S.manual = true; vib(40); } });
+const SENS = { soft: { dz: 4, lock: 42, ex: .5 }, normal: { dz: 3, lock: 34, ex: .35 }, sharp: { dz: 2.5, lock: 30, ex: 0 } }, SK = Object.keys(SENS);
+S.sens = SENS[ls('sens')] ? ls('sens') : 'soft';
+function drawSens() { $('sens').textContent = 'Steering: ' + S.sens; }
+tap('sens', () => { S.sens = SK[(SK.indexOf(S.sens) + 1) % SK.length]; ls('sens', S.sens); drawSens(); vib(10); }); drawSens();
 tap('auto', () => { S.auto = !S.auto; ls('auto', S.auto ? '1' : '0'); drawAuto(); });
 function drawAuto() { $('auto').textContent = 'Auto gas: ' + (S.auto ? 'on' : 'off'); $('auto').classList.toggle('on', S.auto); $('gas').classList.toggle('auto', S.auto); $('gas').innerHTML = S.auto ? 'AUTO<small>gas is on</small>' : 'GAS'; }
 drawAuto();
