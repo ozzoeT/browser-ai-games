@@ -939,7 +939,7 @@ function updFighter(f,dt,t){
   if(f.grounded&&f.stT>.25&&Math.abs(f.vel.y)<1.5){setState(f,'down',.45+Math.min(.6,f.pct/300));}}
  // facing
  if(f.st!=='tumble'&&f.st!=='down'&&f.st!=='stun'&&inp.yaw!=null){
-  const rate=f.st==='swing'?(f.swing.kind==='thrust'?2:4):f.isPlayer?26:G.diff.turn;
+  const rate=f.st==='swing'?(f.swing.kind==='thrust'?2:4):f.isPlayer?(padMode()?(f.st==='charge'?6:11):26):G.diff.turn;
   f.yaw=angLerp(f.yaw,inp.yaw,1-Math.exp(-dt*rate));}
  // squash spring
  f.sqV+=(-f.squash*170-f.sqV*11)*dt;f.squash+=f.sqV*dt;
@@ -1221,11 +1221,14 @@ function playerInput(dt){const p=G.player;if(!p||!p.alive)return;const inp=p.inp
  inp.mx=f.x*iz+r.x*ix;inp.mz=f.z*iz+r.z*ix;
  if(G.state!=='fight'){inp.mx=inp.mz=0;}
  if(!padMode())inp.yaw=CAM.yaw;
- else{ // touch: face the nearest enemy in front, otherwise where you walk
-  let best=null,bd=5.5;for(const o of G.fighters){if(o===p||!o.alive)continue;const d=o.pos.distanceTo(p.pos);if(d<bd){bd=d;best=o;}}
-  if(best)inp.yaw=Math.atan2(best.pos.x-p.pos.x,best.pos.z-p.pos.z);else if(Math.hypot(inp.mx,inp.mz)>.2)inp.yaw=Math.atan2(inp.mx,inp.mz);}
+ else{ // touch/phone: face where you walk; only while winding up, gently turn toward an enemy already in front
+  const moving=Math.hypot(inp.mx,inp.mz)>.2;inp.yaw=moving?Math.atan2(inp.mx,inp.mz):null;
+  if(p.st==='charge'){let best=null,bd=1e9;const fw=fwdOf(p,_a),reach=p.W.len*p.D.size+1.8;
+   for(const o of G.fighters){if(o===p||!o.alive)continue;_b.subVectors(o.pos,p.pos);_b.y=0;const d=_b.length();if(d>reach||d<1e-3)continue;_b.divideScalar(d);
+    if(_b.dot(fw)>.5&&d<bd){bd=d;best=o;}}
+   if(best)inp.yaw=Math.atan2(best.pos.x-p.pos.x,best.pos.z-p.pos.z);}}
  // light aim assist when a swing starts: turn toward an enemy that is roughly in front
- if(p.st==='swing'&&p.swing.t<.05&&!padMode()){let best=null,bd=1e9;const fw=fwdOf(p,_a);
+ if(p.st==='swing'&&p.swing.t<.05){let best=null,bd=1e9;const fw=fwdOf(p,_a);
   for(const o of G.fighters){if(o===p||!o.alive)continue;_b.subVectors(o.pos,p.pos);_b.y=0;const d=_b.length();if(d>p.W.len*p.D.size+1.6)continue;_b.divideScalar(d);
    if(_b.dot(fw)>.72&&d<bd){bd=d;best=o;}}
   if(best)p.yaw=angLerp(p.yaw,Math.atan2(best.pos.x-p.pos.x,best.pos.z-p.pos.z),.6);}
