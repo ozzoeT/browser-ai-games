@@ -88,6 +88,23 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 #tBlock{right:24px;bottom:170px}#tJump{right:100px;bottom:96px}#tDash{right:24px;bottom:96px}
 #swipeHint{position:absolute;right:20px;bottom:250px;color:#fff;font-weight:900;font-size:13px;text-align:right;text-shadow:0 2px 0 #000}
 #mute{position:fixed;right:12px;bottom:12px;pointer-events:auto;font-size:20px;padding:4px 10px}
+/* phone link */
+#phoneB{width:100%;margin-top:10px;font-size:18px;background:linear-gradient(#bfeaff,#4fb3ff)}
+#phoneSt{font-size:12px;font-weight:900;text-align:center;margin-top:6px;min-height:1em}
+#phoneSt.ok{color:#2e8a1a}
+#phoneM .panel{max-width:620px;text-align:left}
+#phoneM h1{text-align:center;font-size:44px}
+.pcols{display:flex;gap:16px;align-items:center;flex-wrap:wrap;justify-content:center}
+#qrBox{background:#fff;border:4px solid var(--ink);border-radius:16px;width:220px;height:220px;flex:none;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:13px;text-align:center;padding:8px}
+#qrBox canvas{position:static;inset:auto;width:196px;height:196px;image-rendering:pixelated}
+#phoneM ol{margin:0;padding-left:20px;font-weight:700;font-size:14px;line-height:1.4;flex:1;min-width:230px}
+#pCode{font-family:"Luckiest Guy","Arial Black",sans-serif;font-size:30px;letter-spacing:6px;color:var(--r);-webkit-text-stroke:1px var(--ink)}
+#pLink{font-size:11px;word-break:break-all;opacity:.7}
+#pStatus{font-weight:900;text-align:center;margin:10px 0 6px;padding:6px 10px;border-radius:12px;background:#fff1a8;border:3px solid var(--ink)}
+#pStatus.ok{background:#c8f5b0}#pStatus.err{background:#ffc2c8}
+#phoneM .btns{text-align:center}
+#phoneTag{position:fixed;left:12px;bottom:12px;font-weight:900;font-size:13px;color:#fff;background:#2a1a33bb;border-radius:10px;padding:3px 10px;pointer-events:none}
+#phoneTag.bad{background:#ff3b4ecc}
 @media (pointer:coarse){
  #me{left:auto;right:12px;top:10px;bottom:auto;transform:none;text-align:right}
  #mePct{font-size:34px}#meName{font-size:13px}#guard{width:110px;margin-right:0}
@@ -131,6 +148,7 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
   <h2 class="tt" style="margin-top:10px">Arena</h2><div class="row" id="aList"></div>
   <h2 class="tt">Bots</h2><div class="row" id="dList"></div>
   <button class="btn big" id="play">BONK!</button>
+  <button class="btn" id="phoneB">📱 Play with your phone</button><div id="phoneSt"></div>
  </div>
 </div>
 <div id="hud" class="hide">
@@ -149,8 +167,20 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
  <button class="btn" id="bWatch">Keep watching</button><button class="btn big" id="bAgain">Play again</button><button class="btn" id="bMenu">Menu</button></div></div>
 <div id="pauseM" class="modal hide"><div class="panel"><h1 class="tt">PAUSED</h1><p>Click to get back in the arena.</p>
  <button class="btn big" id="bResume">Resume</button><button class="btn" id="bQuit">Quit to menu</button></div></div>
+<div id="phoneM" class="modal hide"><div class="panel"><h1 class="tt">PHONE CONTROLLER</h1>
+ <div class="pcols"><div id="qrBox">Connecting&hellip;</div>
+  <ol><li><b>Scan the code</b> with the phone camera (or open the link below and type <span id="pCode">-----</span>).</li>
+   <li>Tap <b>Connect</b> on the phone and allow the motion sensors.</li>
+   <li>Hold the phone <b>sideways with both thumbs</b>. Left thumb moves. <b>Hold BONK</b> and tilt the phone to wind up: turn it like a wheel for a side swing, tip it back for an overhead, tip it forward for a thrust. <b>Let go</b> to swing.</li>
+   <li>Pick fighter and weapon on the phone and tap <b>BONK!</b></li></ol></div>
+ <div id="pLink"></div><div id="pStatus">Starting the link&hellip;</div>
+ <div class="btns"><button class="btn big" id="pDone">OK</button></div>
+ <p style="font-size:12px;font-weight:700;margin:8px 0 0;text-align:center">Phone and computer connect directly with WebRTC (encrypted, nothing to install). Best on the same Wi&#8209;Fi.</p></div></div>
+<div id="phoneTag" class="hide"></div>
 <button class="btn" id="mute" title="Sound (M)">🔊</button>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script>
 'use strict';
 // =====================================================================================
@@ -162,7 +192,7 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t,rand=(a,b)=>a+Math.ra
 const smooth=t=>t*t*(3-2*t);
 const isTouch=matchMedia('(pointer:coarse)').matches||('ontouchstart' in window&&!matchMedia('(pointer:fine)').matches);
 const LOWFX=isTouch||/[?&]fx=low/.test(location.search);
-const $=id=>document.getElementById(id);
+const $=id=>document.getElementById(id),QS=new URLSearchParams(location.search);
 
 // ------------------------------------------------------------------ renderer
 const canvas=$('c'),fxc=$('fx'),fx2=fxc.getContext('2d');
@@ -776,7 +806,7 @@ const sfx={
 const FWD=new V3(0,0,1),UP=new V3(0,1,0),DOWN=new V3(0,-1,0);
 const GRAV=25,BASE_SPEED=5.2;
 const G={state:'menu',fighters:[],player:null,hitstop:0,slow:1,slowT:0,time:0,alive:0,camF:null,arena:ARENAS[0],fIdx:0,wIdx:0,aIdx:0,dIdx:1,
- diff:DIFFS[1],cd:0,sudden:false,stats:{hits:0},menuDemo:null,endShown:false,hintT:0};
+ diff:DIFFS[1],input:'mouse',cd:0,sudden:false,stats:{hits:0},menuDemo:null,endShown:false,hintT:0};
 const angLerp=(a,b,t)=>{let d=(b-a)%TAU;if(d>PI)d-=TAU;if(d<-PI)d+=TAU;return a+d*t;};
 const angDiff=(a,b)=>{let d=(b-a)%TAU;if(d>PI)d-=TAU;if(d<-PI)d+=TAU;return d;};
 
@@ -1024,6 +1054,7 @@ function impact(att,tgt,pos,vt,sp){
   const K=(1.5+2*pw)/tgt.D.weight;tgt.vel.x+=_kd.x*K;tgt.vel.z+=_kd.z*K;
   tgt.pct+=Math.round(pw*1.5);
   setState(att,'stagger',.42);att.swing=null;att.vel.addScaledVector(_a,-3);
+  if(att.isPlayer||tgt.isPlayer)phoneSend({t:'fx',k:'block'});
   sfx.block();FXP.stars(pos,8,.8);ringFX(pos,.9,0x9fe2ff);wordFX('BLOCK!',_v.copy(pos).add(UP.clone().multiplyScalar(.3)),.85,'block');
   if(att.isPlayer||tgt.isPlayer)G.hitstop=Math.max(G.hitstop,.05);
   if(tgt.guard<=0){tgt.guard=0;setState(tgt,'stun',1.1);wordFX('GUARD BREAK!',_v.copy(tgt.cH).add(UP.clone().multiplyScalar(.6)),1.1,'big');sfx.bonk(1.2);}
@@ -1056,6 +1087,7 @@ function impact(att,tgt,pos,vt,sp){
  ringFX(pos,.6+.5*pw,big?0xfff36b:0xffffff);FXP.stars(pos,Math.round(6+8*pw),clamp(pw,.6,1.4));
  if(big)FXP.confetti(pos,10,4);
  sfx.bonk(pw);
+ if(att.isPlayer)phoneSend({t:'fx',k:big?'big':'hit'});else if(tgt.isPlayer)phoneSend({t:'fx',k:'hurt'});
  const near=att.isPlayer||tgt.isPlayer;
  shake(near?.12+.2*pw:.06*pw);if(near){CAM.punch=Math.max(CAM.punch,3+5*pw);if(big)CAM.lines=Math.max(CAM.lines,.8);}
  if(ARENA.crowd)ARENA.crowd.hype=Math.min(1.2,ARENA.crowd.hype+.15*pw);
@@ -1066,7 +1098,8 @@ function knockOut(f){
  const p=_v.set(f.pos.x,WATER_Y,f.pos.z);FXP.splash(p,1.4);ringFX(_v.set(f.pos.x,WATER_Y+.15,f.pos.z),2.2,0xffffff);
  sfx.splash(1.3);sfx.cheer(1);if(ARENA.crowd)ARENA.crowd.hype=1.3;
  const by=f.lastHit&&G.time-f.lastHitT<7&&f.lastHit.alive?f.lastHit:null;
- if(by){by.kos++;}
+ if(by){by.kos++;if(by.isPlayer)phoneSend({t:'fx',k:'ko',who:f.D.name});}
+ if(f.isPlayer)phoneSend({t:'fx',k:'splash'});
  const nm=x=>x.isPlayer?'YOU':x.D.name;
  feed(by?`${nm(by)} bonked ${nm(f)} into the drink!`:`${nm(f)} took a swim!`);
  if(f.isPlayer){G.playerPlace=f.place;setTimeout(()=>showEnd(false),900);}
@@ -1140,7 +1173,7 @@ function updCam(dt,rdt){
  if(!f)return;
  const spect=!f.isPlayer||!f.alive;
  if(spect)CAM.yaw=angLerp(CAM.yaw,f.yaw+(f.st==='win'?PI+Math.sin(G.time*.4)*.6:0),1-Math.exp(-rdt*(f.st==='win'?1.2:2.5)));
- else if(isTouch)CAM.yaw=angLerp(CAM.yaw,f.yaw,1-Math.exp(-rdt*3.5));
+ else if(padMode())CAM.yaw=angLerp(CAM.yaw,f.yaw,1-Math.exp(-rdt*3.5));
  _cp.copy(f.pos);_cp.y=Math.max(f.pos.y,WATER_Y)+1.3*f.D.size;
  if(!CAM.init){CAM.tgt.copy(_cp);CAM.init=true;}
  CAM.tgt.x=lerp(CAM.tgt.x,_cp.x,1-Math.exp(-rdt*16));CAM.tgt.z=lerp(CAM.tgt.z,_cp.z,1-Math.exp(-rdt*16));CAM.tgt.y=lerp(CAM.tgt.y,_cp.y,1-Math.exp(-rdt*8));
@@ -1161,36 +1194,38 @@ function updCam(dt,rdt){
 // Input
 // =====================================================================================
 const KEYS={};let locked=false;
+const padMode=()=>isTouch||G.input==='phone';   // no mouse aiming: the camera follows the fighter, who faces the nearest enemy
 addEventListener('keydown',e=>{KEYS[e.code]=true;au();
  if(e.code==='KeyM')toggleMute();
  if(G.state==='fight'&&G.player){if(e.code==='Space'){G.player.inp.jump=true;e.preventDefault();}if(e.code==='ShiftLeft'||e.code==='ShiftRight')G.player.inp.dash=true;}
- if(e.code==='Escape'&&G.state==='fight'&&!locked&&!isTouch)pauseGame(true);});
+ if(e.code==='Escape'&&G.state==='fight'&&!locked&&!padMode())pauseGame(true);});
 addEventListener('keyup',e=>{KEYS[e.code]=false;});
 const MSENS=.0026,DRAG_PX=190;
-canvas.addEventListener('mousedown',e=>{au();if(isTouch)return;
+canvas.addEventListener('mousedown',e=>{au();if(padMode())return;
  if(G.state!=='fight'||!G.player||!G.player.alive)return;
  if(!locked){canvas.requestPointerLock&&canvas.requestPointerLock();}
  if(e.button===0)beginCharge(G.player);if(e.button===2)G.player.inp.block=true;});
-addEventListener('mouseup',e=>{if(!G.player)return;if(e.button===0)releaseCharge(G.player);if(e.button===2)G.player.inp.block=false;});
+addEventListener('mouseup',e=>{if(!G.player||padMode())return;if(e.button===0)releaseCharge(G.player);if(e.button===2)G.player.inp.block=false;});
 addEventListener('contextmenu',e=>e.preventDefault());
-addEventListener('mousemove',e=>{if(G.state==='menu'||isTouch)return;const p=G.player;
+addEventListener('mousemove',e=>{if(G.state==='menu'||padMode())return;const p=G.player;
  if(p&&p.st==='charge'){dragCharge(p,e.movementX/DRAG_PX,-e.movementY/DRAG_PX);}
  else if(locked||G.state!=='fight'){CAM.yaw-=e.movementX*MSENS;CAM.pitch=clamp(CAM.pitch+e.movementY*MSENS*.8,-.12,.75);}});
 document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===canvas;
- if(!locked&&G.state==='fight'&&G.player&&G.player.alive&&!isTouch){releaseCharge(G.player);pauseGame(true);}});
+ if(!locked&&G.state==='fight'&&G.player&&G.player.alive&&!padMode()){releaseCharge(G.player);pauseGame(true);}});
 function playerInput(dt){const p=G.player;if(!p||!p.alive)return;const inp=p.inp;
  let ix=0,iz=0;
- if(!isTouch){if(KEYS.KeyW||KEYS.ArrowUp)iz+=1;if(KEYS.KeyS||KEYS.ArrowDown)iz-=1;if(KEYS.KeyA||KEYS.ArrowLeft)ix-=1;if(KEYS.KeyD||KEYS.ArrowRight)ix+=1;}
+ if(G.input==='phone'){if(performance.now()-PHN.last<700){ix=PHN.mx;iz=PHN.my;}inp.block=!!PHN.bl&&performance.now()-PHN.last<700;}
+ else if(!isTouch){if(KEYS.KeyW||KEYS.ArrowUp)iz+=1;if(KEYS.KeyS||KEYS.ArrowDown)iz-=1;if(KEYS.KeyA||KEYS.ArrowLeft)ix-=1;if(KEYS.KeyD||KEYS.ArrowRight)ix+=1;}
  else{ix=TOUCH.sx;iz=TOUCH.sy;}
  const f=_cf.set(Math.sin(CAM.yaw),0,Math.cos(CAM.yaw)),r=_cr.set(-Math.cos(CAM.yaw),0,Math.sin(CAM.yaw));
  inp.mx=f.x*iz+r.x*ix;inp.mz=f.z*iz+r.z*ix;
  if(G.state!=='fight'){inp.mx=inp.mz=0;}
- if(!isTouch)inp.yaw=CAM.yaw;
+ if(!padMode())inp.yaw=CAM.yaw;
  else{ // touch: face the nearest enemy in front, otherwise where you walk
   let best=null,bd=5.5;for(const o of G.fighters){if(o===p||!o.alive)continue;const d=o.pos.distanceTo(p.pos);if(d<bd){bd=d;best=o;}}
   if(best)inp.yaw=Math.atan2(best.pos.x-p.pos.x,best.pos.z-p.pos.z);else if(Math.hypot(inp.mx,inp.mz)>.2)inp.yaw=Math.atan2(inp.mx,inp.mz);}
  // light aim assist when a swing starts: turn toward an enemy that is roughly in front
- if(p.st==='swing'&&p.swing.t<.05&&!isTouch){let best=null,bd=1e9;const fw=fwdOf(p,_a);
+ if(p.st==='swing'&&p.swing.t<.05&&!padMode()){let best=null,bd=1e9;const fw=fwdOf(p,_a);
   for(const o of G.fighters){if(o===p||!o.alive)continue;_b.subVectors(o.pos,p.pos);_b.y=0;const d=_b.length();if(d>p.W.len*p.D.size+1.6)continue;_b.divideScalar(d);
    if(_b.dot(fw)>.72&&d<bd){bd=d;best=o;}}
   if(best)p.yaw=angLerp(p.yaw,Math.atan2(best.pos.x-p.pos.x,best.pos.z-p.pos.z),.6);}
@@ -1259,7 +1294,7 @@ function drawOverlay(rdt){
   // charge ring on the crosshair
   fx2.lineWidth=6;fx2.strokeStyle='#2a1a33aa';fx2.beginPath();fx2.arc(W/2,H/2,22,0,TAU);fx2.stroke();
   fx2.strokeStyle=pw<.75?'#ffd23f':'#ff5a3d';fx2.lineWidth=4;fx2.beginPath();fx2.arc(W/2,H/2,22,-PI/2,-PI/2+TAU*pw);fx2.stroke();}
- else if(p&&p.alive&&!isTouch){fx2.fillStyle='#fff';fx2.strokeStyle='#2a1a33';fx2.lineWidth=3;fx2.beginPath();fx2.arc(W/2,H/2,4,0,TAU);fx2.stroke();fx2.fill();}
+ else if(p&&p.alive&&!padMode()){fx2.fillStyle='#fff';fx2.strokeStyle='#2a1a33';fx2.lineWidth=3;fx2.beginPath();fx2.arc(W/2,H/2,4,0,TAU);fx2.stroke();fx2.fill();}
 }
 function updHUD(rdt,next){
  const p=G.player;
@@ -1318,13 +1353,13 @@ function startGame(){
  CAM.yaw=G.player.yaw;CAM.pitch=.3;CAM.init=false;CAM.shake=0;CAM.punch=0;
  G.state='count';G.cd=3.2;showScreen(false);$('meName').textContent=pF.name+' · '+WEAPONS[G.wIdx].name;
  $('feed').innerHTML='';
- $('hint').innerHTML=isTouch?'Left thumb: move · Right thumb: drag to wind up, let go to swing':'Hold <b>left click</b> + <b>drag</b> to wind up (up = overhead, sideways = side swing, down = thrust), release to SWING · <b>Right click</b> block';
+ $('hint').innerHTML=G.input==='phone'?'Phone: left thumb moves · hold <b>BONK</b> and tilt the phone (turn = side swing, tip back = overhead, tip forward = thrust), let go to swing':isTouch?'Left thumb: move · Right thumb: drag to wind up, let go to swing':'Hold <b>left click</b> + <b>drag</b> to wind up (up = overhead, sideways = side swing, down = thrust), release to SWING · <b>Right click</b> block';
  G.hintT=12;
- if(!isTouch&&canvas.requestPointerLock)canvas.requestPointerLock();
+ if(!padMode()&&canvas.requestPointerLock)canvas.requestPointerLock();
 }
 function toMenu(){G.state='menu';$('endM').classList.add('hide');$('pauseM').classList.add('hide');if(document.pointerLockElement)document.exitPointerLock();
  showScreen(true);arenaReset();menuPreview();}
-function pauseGame(on){if(on){G.paused=true;$('pauseM').classList.remove('hide');}else{G.paused=false;$('pauseM').classList.add('hide');if(!isTouch&&canvas.requestPointerLock)canvas.requestPointerLock();}}
+function pauseGame(on){if(on){G.paused=true;$('pauseM').classList.remove('hide');}else{G.paused=false;$('pauseM').classList.add('hide');if(!padMode()&&canvas.requestPointerLock)canvas.requestPointerLock();}}
 function showEnd(win){if(G.endShown&&!win)return;
  const p=G.player;const won=win&&p&&p.alive;
  if(win&&G.endShown){}
@@ -1335,6 +1370,7 @@ function showEnd(win){if(G.endShown&&!win)return;
  $('sPlace').textContent='#'+(won?1:G.playerPlace||'?');$('sKO').textContent=p?p.kos:0;$('sHit').textContent=G.stats.hits;
  $('bWatch').classList.toggle('hide',!(G.alive>1&&p&&!p.alive));
  $('endM').classList.remove('hide');
+ if(won)phoneSend({t:'fx',k:'win'});
  if(won){sfx.cheer(1.6);for(let i=0;i<4;i++)setTimeout(()=>FXP.confetti(_v.copy(p.pos).add(UP.clone().multiplyScalar(2)),40,8),i*250);}
 }
 $('bAgain').onclick=()=>{au();startGame();};$('bMenu').onclick=toMenu;$('bQuit').onclick=toMenu;
@@ -1395,8 +1431,79 @@ function step(rdt,noRender){
  drawOverlay(rdt);
  if(G.state!=='menu')updHUD(rdt,next);
 }
+// =====================================================================================
+// Phone controller (PeerJS / WebRTC). phone.html streams its state every 33 ms on an unreliable channel:
+// stick, BONK held (ch) + wind-up (cx,cy), block, and counters for one-shot actions (jump, dash, BONK releases, start)
+// =====================================================================================
+const LINK={peer:null,conn:null,code:'',started:false};
+const PHN={mx:0,my:0,bl:0,ch:0,last:0,tp:null,j:null,d:null,go:null,f:null,w:null,began:false,seen:false};
+function phoneSend(o){try{if(LINK.conn&&LINK.conn.open)LINK.conn.send(o);}catch(e){}}
+function pStatus(txt,cls){const s=$('pStatus');s.textContent=txt;s.className=cls||'';const m=$('phoneSt');m.textContent=cls==='ok'?'📱 '+txt:'';m.className=cls||'';}
+function genCode(){const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';let s='';for(let i=0;i<5;i++)s+=A[Math.random()*A.length|0];return s;}
+function peerOpts(){const ps=QS.get('ps');if(!ps)return{debug:0};const[host,port]=ps.split(':');return{host,port:+port||9000,path:'/',secure:location.protocol==='https:',debug:0};}
+function drawQR(url){const box=$('qrBox');box.innerHTML='';
+ if(!window.qrcode){box.textContent='Open the link below on your phone';return;}
+ const q=qrcode(0,'M');q.addData(url);q.make();const n=q.getModuleCount(),s=4,c=document.createElement('canvas');c.width=c.height=(n+2)*s;const x=c.getContext('2d');
+ x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.fillStyle='#2a1a33';
+ for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(q.isDark(r,k))x.fillRect((k+1)*s,(r+1)*s,s,s);box.appendChild(c);}
+function startLink(){
+ LINK.started=true;
+ if(!window.Peer){pStatus('Could not load the phone link library. Mouse mode still works.','err');$('qrBox').textContent='Phone link unavailable';return;}
+ LINK.code=genCode();$('pCode').textContent=LINK.code;
+ const url=new URL('phone.html?c='+LINK.code+(QS.get('ps')?'&ps='+QS.get('ps'):''),location.href).href;$('pLink').textContent=url;
+ if(location.protocol==='file:')pStatus('Opened from a file: put the game on an https site (e.g. GitHub Pages) so the phone can open it.','warn');
+ const p=new Peer('bonkroyale-'+LINK.code,peerOpts());LINK.peer=p;
+ p.on('open',()=>{drawQR(url);if(location.protocol!=='file:')pStatus('Waiting for the phone… scan the code.');});
+ p.on('connection',c=>{
+  if(LINK.conn&&LINK.conn.open){c.on('open',()=>{c.send({t:'busy'});setTimeout(()=>c.close(),300);});return;}
+  LINK.conn=c;
+  c.on('open',()=>{G.input='phone';Object.assign(PHN,{tp:null,ch:0,began:false,seen:false,last:performance.now()});pStatus('Phone connected!','ok');
+   if(G.player&&G.player.st==='charge'&&G.state==='fight')releaseCharge(G.player);if(document.pointerLockElement)document.exitPointerLock();
+   setTimeout(()=>{if(LINK.conn===c&&G.state==='menu')$('phoneM').classList.add('hide');},1500);});
+  c.on('data',d=>{if(d&&d.t==='i')onPhone(d);});
+  c.on('close',()=>{if(LINK.conn!==c)return;LINK.conn=null;G.input='mouse';PHN.mx=PHN.my=PHN.bl=0;pStatus('Phone disconnected. Scan the code again to reconnect.','err');
+   if(G.state==='fight'&&G.player&&G.player.alive&&!isTouch)pauseGame(true);});
+ });
+ p.on('disconnected',()=>{try{p.reconnect();}catch(e){}});
+ p.on('error',e=>{if(e.type==='unavailable-id'){p.destroy();startLink();}else if(e.type!=='peer-unavailable')pStatus('Phone link problem ('+e.type+'). Mouse mode still works. Reload to retry.','err');});
+}
+function onPhone(d){
+ PHN.last=performance.now();
+ PHN.mx=clamp(+d.mx||0,-1,1);PHN.my=clamp(+d.my||0,-1,1);PHN.bl=d.bl?1:0;
+ if(PHN.tp===null)Object.assign(PHN,{tp:d.tp,j:d.j,d:d.d,go:d.go,f:d.f,w:d.w,ch:0});
+ // fighter / weapon picked on the phone
+ if(d.f!==PHN.f){PHN.f=d.f;if(G.state==='menu'&&d.f>=0&&d.f<FIGHTERS.length&&d.f!==G.fIdx){G.fIdx=d.f;refreshMenu();menuPreview();sfx.squeak();}}
+ if(d.w!==PHN.w){PHN.w=d.w;if(G.state==='menu'&&d.w>=0&&d.w<WEAPONS.length&&d.w!==G.wIdx){G.wIdx=d.w;refreshMenu();menuPreview();sfx.squeak();}}
+ const p=G.player;
+ if(d.go!==PHN.go){PHN.go=d.go;if(G.state==='menu'||G.state==='end'||(p&&!p.alive)){au();G.input='phone';G.paused=false;startGame();return;}}
+ const can=G.state==='fight'&&p&&p.alive&&!G.paused&&G.input==='phone';
+ if(d.j!==PHN.j){PHN.j=d.j;if(can)p.inp.jump=true;}
+ if(d.d!==PHN.d){PHN.d=d.d;if(can)p.inp.dash=true;}
+ if(can){
+  if(d.ch){PHN.seen=true;
+   if(!PHN.began&&p.st!=='charge'&&beginCharge(p))PHN.began=true;   // pressed while busy: starts as soon as the fighter can act
+   if(PHN.began&&p.st==='charge')dragCharge(p,(+d.cx||0)-p.charge.dx,(+d.cy||0)-p.charge.dy);}
+  else if(PHN.ch&&PHN.began&&p.st==='charge')releaseCharge(p);
+  // a whole press that fell between two packets: swing it now
+  if(d.tp!==PHN.tp&&!PHN.seen&&beginCharge(p)){dragCharge(p,+d.cx||0,+d.cy||0);releaseCharge(p);}}
+ if(d.tp!==PHN.tp){PHN.seen=false;PHN.began=false;}
+ PHN.tp=d.tp;PHN.ch=d.ch?1:0;
+}
+// what the phone shows: game phase, %, guard, place
+setInterval(()=>{
+ const tag=$('phoneTag'),live=LINK.conn&&LINK.conn.open;
+ tag.classList.toggle('hide',!live||G.state==='menu');
+ if(live){const ok=performance.now()-PHN.last<700;tag.textContent=ok?'📱 phone controller':'📱 phone: no signal';tag.className=ok?'':'bad';}
+ if(!live)return;const p=G.player;
+ const mode=G.state==='menu'?'menu':G.state==='count'?'count':G.state==='end'?'end':p&&!p.alive?'out':'fight';
+ phoneSend({t:'st',mode,f:G.fIdx,w:G.wIdx,pct:p?p.pct:0,alive:G.alive,guard:p?Math.round(p.guard):100,place:p&&p.alive?1:G.playerPlace||0,won:mode==='end'&&p&&p.alive?1:0});
+},150);
+$('phoneB').onclick=()=>{au();$('phoneM').classList.remove('hide');if(!LINK.started)startLink();};
+$('pDone').onclick=()=>$('phoneM').classList.add('hide');
+if(QS.get('phone'))$('phoneB').onclick();
+
 // test hook
-window.__bonk={R,G,CAM,ARENA,startGame,toMenu,beginCharge,dragCharge,releaseCharge,step,makeSpec};
+window.__bonk={PHN,LINK,onPhone,R,G,CAM,ARENA,startGame,toMenu,beginCharge,dragCharge,releaseCharge,step,makeSpec};
 
 buildArena(ARENAS[0]);arenaReset();buildMenu();menuPreview();resize();showScreen(true);
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{for(const k in WORD_TEX)delete WORD_TEX[k];});

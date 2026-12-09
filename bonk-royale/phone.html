@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#2a1a33">
+<title>Bonk Royale – phone controller</title>
+<meta name="description" content="The controller of Bonk Royale: move with your thumb, hold BONK and tilt the phone to wind up, let go to swing.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Nunito:wght@700;900&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#2a1a33;--y:#ffd23f;--r:#ff4f6d;--b:#4fb3ff;--g:#8ee06b;--panel:#fff8ec}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#3fb6ff;font-family:Nunito,"Trebuchet MS",system-ui,sans-serif;color:var(--ink);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+.tt{font-family:"Luckiest Guy","Arial Black",Impact,sans-serif;letter-spacing:1px;font-weight:400}
+.hide{display:none!important}
+#app{position:fixed;inset:0;display:grid;grid-template-columns:1fr 46%;grid-template-rows:auto 1fr;gap:8px;
+ padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));
+ background:radial-gradient(ellipse at 30% 110%,#8ff5e6 0%,#3fb6ff 45%,#2a6fd0 100%)}
+#top{grid-column:1/3;display:flex;align-items:center;gap:10px;min-height:38px}
+#chip{font-size:18px;padding:3px 12px;border:3px solid var(--ink);border-radius:12px;background:#fff;box-shadow:0 3px 0 var(--ink);white-space:nowrap}
+#msg{flex:1;font-weight:900;font-size:13px;line-height:1.25;color:#fff;text-shadow:0 1px 0 var(--ink),0 0 6px #2a1a3399}
+#msg b{color:var(--y)}
+#alive{font-size:20px;color:#fff;-webkit-text-stroke:1.5px var(--ink);white-space:nowrap}
+#pct{font-size:34px;line-height:1;color:#fff;-webkit-text-stroke:2px var(--ink);text-shadow:0 3px 0 var(--ink);min-width:2.6em;text-align:right}
+/* left: stick */
+#left{position:relative;border:4px dashed #ffffff66;border-radius:26px;background:#2a1a3322;overflow:hidden}
+#left .lab{position:absolute;left:0;right:0;bottom:8px;text-align:center;color:#fff;font-weight:900;font-size:12px;opacity:.85;text-shadow:0 1px 0 var(--ink)}
+#stick{position:absolute;width:140px;height:140px;margin:-70px 0 0 -70px;border-radius:50%;border:4px solid #fffb;background:#2a1a3340;left:50%;top:50%;pointer-events:none;transition:opacity .2s}
+#stick i{position:absolute;left:41px;top:41px;width:50px;height:50px;border-radius:50%;background:#fff;border:4px solid var(--ink);box-shadow:0 3px 0 var(--ink)}
+/* right: bonk + buttons */
+#right{display:flex;flex-direction:column;gap:8px;min-height:0}
+#bonk{flex:1;position:relative;border:4px solid var(--ink);border-radius:26px;background:linear-gradient(#ffe66b,#ffb020);box-shadow:0 6px 0 var(--ink);
+ display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:44px;color:#fff;-webkit-text-stroke:2px var(--ink);text-shadow:0 4px 0 var(--ink);overflow:hidden;transition:transform .05s}
+#bonk small{font-family:Nunito,sans-serif;font-size:12px;font-weight:900;-webkit-text-stroke:0;color:var(--ink);text-shadow:none;margin-top:2px;text-align:center;padding:0 8px}
+#bonk.down{transform:translateY(4px);box-shadow:0 2px 0 var(--ink)}
+#bonk.dis{filter:grayscale(.8) brightness(.8)}
+#bonk svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#bonk .t{position:relative}
+#kind{position:absolute;top:8px;left:0;right:0;text-align:center;font-size:20px;-webkit-text-stroke:1.5px var(--ink);text-shadow:0 2px 0 var(--ink)}
+#btns{display:flex;gap:8px;height:30%;min-height:64px}
+.pb{flex:1;border:4px solid var(--ink);border-radius:20px;background:#fff;box-shadow:0 5px 0 var(--ink);font-family:"Luckiest Guy","Arial Black",sans-serif;font-size:17px;color:var(--ink);
+ display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:0;transition:transform .05s}
+.pb span{font-size:26px;line-height:1}
+.pb.down{transform:translateY(4px);box-shadow:0 1px 0 var(--ink);filter:brightness(.9)}
+#block{background:linear-gradient(#bfeaff,#4fb3ff)}#jump{background:linear-gradient(#d4ffb8,#8ee06b)}#dash{background:linear-gradient(#ffd0e4,#ff7ab8)}
+#guard{position:absolute;left:10%;right:10%;bottom:7px;height:7px;border:2px solid var(--ink);border-radius:5px;background:#2a1a3366;overflow:hidden}
+#guard i{display:block;height:100%;width:100%;background:#fff}
+#block{position:relative}
+/* lobby overlay (over the stick side) */
+#lobby{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:8px;background:#fff8ecf2;border-radius:22px;z-index:2}
+.pick{display:flex;align-items:center;gap:6px;width:100%}
+.pick .arr{width:48px;height:56px;border:3px solid var(--ink);border-radius:14px;background:#fff;box-shadow:0 3px 0 var(--ink);font-size:22px;font-weight:900;color:var(--ink);flex:none}
+.pick .box{flex:1;text-align:center;min-width:0}
+.pick .box b{display:block;font-size:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pick .box small{display:block;font-size:11px;font-weight:900;opacity:.75;line-height:1.15;max-height:2.4em;overflow:hidden}
+.btn{font-family:"Luckiest Guy","Arial Black",sans-serif;font-size:22px;letter-spacing:1px;border:4px solid var(--ink);border-radius:16px;background:linear-gradient(#ffe66b,#ffb020);color:var(--ink);padding:6px 22px;box-shadow:0 5px 0 var(--ink)}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 var(--ink)}
+.btn.sec{background:#fff;font-size:15px;padding:5px 12px}
+.btn.on{background:linear-gradient(#d4ffb8,#8ee06b)}
+.row{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+/* connect screen */
+#conn{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;text-align:center;
+ background:radial-gradient(ellipse at 50% 120%,#8ff5e6 0%,#3fb6ff 50%,#2a6fd0 100%)}
+#conn h1{margin:0;font-size:52px;color:var(--y);-webkit-text-stroke:3px var(--ink);text-shadow:0 5px 0 var(--ink);transform:rotate(-3deg);line-height:.95}
+#conn h1 small{display:block;font-size:.34em;color:#fff;-webkit-text-stroke:1.5px var(--ink)}
+#cmsg{max-width:460px;font-weight:900;font-size:15px;line-height:1.4;background:var(--panel);border:3px solid var(--ink);border-radius:16px;padding:8px 14px}
+#codeIn{font-family:"Luckiest Guy","Arial Black",sans-serif;font-size:32px;letter-spacing:10px;text-transform:uppercase;text-align:center;width:230px;padding:6px;background:#fff;color:var(--ink);border:4px solid var(--ink);border-radius:14px}
+#diag{font:11px monospace;color:#fff;opacity:.7;max-width:92vw;word-break:break-all}
+#rotate{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:#2a6fd0;color:#fff;font-size:22px;text-align:center;padding:30px;z-index:6}
+#rotate svg{width:90px;animation:rot 1.6s ease-in-out infinite}
+@keyframes rot{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+@media (orientation:portrait){body.live #rotate{display:flex}}
+body.hit #app{animation:hitf .16s}body.hurt #app{animation:hurtf .4s}body.ko #app{animation:kof .6s}
+@keyframes hitf{0%{background:#fff36b}}@keyframes hurtf{0%{background:#ff3b4e}}@keyframes kof{0%{background:#ffffff}}
+#out{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;background:#2a1a33cc;border-radius:22px;color:#fff;text-align:center;z-index:3;padding:10px}
+#out b{font-size:40px;color:var(--y);-webkit-text-stroke:2px var(--ink)}
+</style></head><body>
+<div id="app">
+ <div id="top"><span id="chip" class="tt">BONK</span><div id="msg">Connecting&hellip;</div><div id="alive" class="tt"></div><div id="pct" class="tt">0%</div></div>
+ <div id="left">
+  <div id="stick"><i></i></div><div class="lab">LEFT THUMB: MOVE</div>
+  <div id="lobby">
+   <div class="pick"><button class="arr" id="fPrev">&#9664;</button><div class="box"><b class="tt" id="fName">Fighter</b><small id="fDesc"></small></div><button class="arr" id="fNext">&#9654;</button></div>
+   <div class="pick"><button class="arr" id="wPrev">&#9664;</button><div class="box"><b class="tt" id="wName">Weapon</b><small id="wDesc"></small></div><button class="arr" id="wNext">&#9654;</button></div>
+   <div class="row"><button class="btn" id="go">BONK!</button></div>
+   <div class="row"><button class="btn sec" id="tiltB">Tilt wind-up: on</button><button class="btn sec" id="invB">Invert: off</button></div>
+  </div>
+  <div id="out" class="hide"><b class="tt" id="outT">SPLASH!</b><div id="outP" style="font-weight:900;margin:4px 0 10px"></div><button class="btn" id="again">Play again</button></div>
+ </div>
+ <div id="right">
+  <div id="bonk" class="tt dis"><svg id="arc" viewBox="-50 -50 100 100" preserveAspectRatio="xMidYMid meet"></svg><div id="kind" class="tt"></div><div class="t">BONK</div><small id="bonkS">hold + tilt the phone to wind up, let go to swing</small></div>
+  <div id="btns"><button class="pb" id="block"><span>🛡️</span>BLOCK<div id="guard"><i></i></div></button><button class="pb" id="jump"><span>⤴️</span>JUMP</button><button class="pb" id="dash"><span>💨</span>DASH</button></div>
+ </div>
+</div>
+<div id="conn">
+ <h1 class="tt">BONK ROYALE<small>phone controller</small></h1>
+ <div id="cmsg">Your phone becomes the controller. Tap <b>Connect</b> and allow the motion sensors.</div>
+ <input id="codeIn" class="hide" maxlength="5" placeholder="CODE" autocomplete="off">
+ <button class="btn" id="connect">Connect</button>
+ <div id="diag"></div>
+</div>
+<div id="rotate" class="tt"><svg viewBox="0 0 60 100"><rect x="5" y="5" width="50" height="90" rx="8" fill="none" stroke="#fff" stroke-width="5"/><circle cx="30" cy="84" r="4" fill="#fff"/></svg>Turn your phone sideways<br><small style="font-family:Nunito,sans-serif;font-weight:900;font-size:14px">hold it with both thumbs, like a gamepad</small></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id), QS = new URLSearchParams(location.search);
+// same order as FIGHTERS / WEAPONS in index.html
+const FIGHTERS = [['Brutus', 'Big viking. Hard to move, hits like a truck.', '#ffd23f'], ['Mako', 'Quick on his feet. Loves a sneaky thrust.', '#2ec4b6'], ['Olga', 'Shieldmaiden of the bouncy castle. Big swings.', '#5bbf3a'],
+  ['Sir Tank', 'A walking wall in a toy helmet. Slow, heavy.', '#9aa6b8'], ['Zippy', 'Light and lightning fast. Flies far, too.', '#ffd23f'], ['Gus', 'Toy-arena gladiator. Solid all-rounder.', '#ff8a3d'],
+  ['Rocco', 'Pirate of the paddling pool. Grins at danger.', '#ff4f6d'], ['Kiki', 'Queen of the ring. Fast, fierce, fancy.', '#ff7ab8']];
+const WEAPONS = [['Rubber Mallet 🔨', 'The classic. Good at everything.'], ['Foam Club 🍢', 'Heavy and bumpy. Brutal overheads.'], ['Giant Fish 🐟', 'Slippery and quick. Wide side slaps.'],
+  ['Pool Noodle 🥢', 'Long and light. Thrusts poke from far away.'], ['Squeaky XL 🎪', 'Huge, slow and devastating.'], ['Inflatable Bat 🏏', 'Side swings send people flying.']];
+const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem('bonkroyale.' + k); localStorage.setItem('bonkroyale.' + k, v); } catch (e) { return null; } };
+const S = { code: (QS.get('c') || '').toUpperCase(), peer: null, conn: null, f: -1, w: -1, go: 0, j: 0, d: 0, tp: 0, bl: 0, ch: 0, mx: 0, my: 0,
+  fdx: 0, fdy: 0, cx: 0, cy: 0, g0: null, g: null, got: false, tilt: ls('tilt') !== '0', inv: ls('inv') === '1', mode: '', lastSt: 0, buzz: 0 };
+const msg = h => $('msg').innerHTML = h, cmsg = h => $('cmsg').innerHTML = h;
+const vib = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) { } };
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const wrap = a => { a = (a + 180) % 360; if (a < 0) a += 360; return a - 180; };
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function peerOpts() { const ps = QS.get('ps'); if (!ps) return { debug: 0 }; const [host, port] = ps.split(':'); return { host, port: +port || 9000, path: '/', secure: location.protocol === 'https:', debug: 0 }; }
+if (!S.code) { $('codeIn').classList.remove('hide'); cmsg('Type the <b>code</b> shown on the computer, then tap <b>Connect</b>.'); }
+if (!window.isSecureContext) cmsg('This page must be opened over <b>https</b> for the motion sensors to work.');
+
+// ---------- motion: gravity in the phone's frame. Wind-up = how the phone turned since BONK was pressed:
+// turned like a steering wheel -> side swing, top edge tipped back toward you -> overhead, tipped forward -> thrust
+function onMotion(e) {
+  const g = e.accelerationIncludingGravity; if (!g || g.x == null) return;
+  const s = IOS ? -1 : 1, x = g.x * s, y = g.y * s, z = g.z * s; if (Math.abs(x) + Math.abs(y) + Math.abs(z) < 3) return;
+  S.got = true; const n = { roll: Math.atan2(x, y) * 180 / Math.PI, pitch: Math.atan2(z, Math.hypot(x, y)) * 180 / Math.PI, flat: Math.hypot(x, y) < 3 };
+  S.g = S.g ? { roll: S.g.roll + wrap(n.roll - S.g.roll) * .5, pitch: S.g.pitch + (n.pitch - S.g.pitch) * .5, flat: n.flat } : n;
+}
+async function askSensors() {
+  try { if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') { const r = await DeviceMotionEvent.requestPermission(); if (r === 'denied') return false; } } catch (e) { }
+  addEventListener('devicemotion', onMotion, true); return true;
+}
+function tiltWind() {
+  if (!S.tilt || !S.g || !S.g0) return [0, 0];
+  const iv = S.inv ? -1 : 1;
+  const dx = S.g.flat || S.g0.flat ? 0 : -wrap(S.g.roll - S.g0.roll) / 38;
+  const dy = (S.g.pitch - S.g0.pitch) / 30 * iv;
+  return [dx, dy];
+}
+
+// ---------- the stick (anywhere on the left side, centred where the thumb lands)
+const L = $('left'), stick = $('stick'), knob = stick.firstElementChild; let stickId = null, ox = 0, oy = 0;
+L.addEventListener('pointerdown', e => { if (e.target.closest('#lobby,#out')) return; e.preventDefault(); if (stickId !== null) return; stickId = e.pointerId; try { L.setPointerCapture(e.pointerId); } catch (er) { }
+  const r = L.getBoundingClientRect(); ox = e.clientX; oy = e.clientY; stick.style.left = (e.clientX - r.left) + 'px'; stick.style.top = (e.clientY - r.top) + 'px'; });
+L.addEventListener('pointermove', e => { if (e.pointerId !== stickId) return; let dx = e.clientX - ox, dy = e.clientY - oy; const l = Math.hypot(dx, dy), m = 56; if (l > m) { dx *= m / l; dy *= m / l; }
+  S.mx = dx / m; S.my = -dy / m; knob.style.transform = `translate(${dx}px,${dy}px)`; });
+const stickOff = e => { if (e.pointerId !== stickId) return; stickId = null; S.mx = S.my = 0; knob.style.transform = ''; stick.style.left = '50%'; stick.style.top = '50%'; };
+L.addEventListener('pointerup', stickOff); L.addEventListener('pointercancel', stickOff); L.addEventListener('lostpointercapture', stickOff);
+
+// ---------- BONK: hold to wind up (tilt and/or drag the thumb), let go to swing
+const B = $('bonk'); let bonkId = null, lx = 0, ly = 0;
+B.addEventListener('pointerdown', e => { e.preventDefault(); if (bonkId !== null) return; bonkId = e.pointerId; try { B.setPointerCapture(e.pointerId); } catch (er) { }
+  lx = e.clientX; ly = e.clientY; S.fdx = S.fdy = 0; S.g0 = S.g ? Object.assign({}, S.g) : null; S.ch = 1; S.buzz = 0; B.classList.add('down'); vib(12); });
+B.addEventListener('pointermove', e => { if (e.pointerId !== bonkId) return; S.fdx += (e.clientX - lx) / 110; S.fdy -= (e.clientY - ly) / 110; lx = e.clientX; ly = e.clientY; });
+const bonkOff = e => { if (e.pointerId !== bonkId) return; bonkId = null; updWind(); S.ch = 0; S.tp++; B.classList.remove('down'); vib(S.amp > .18 ? [10, 20, 30] : 15); setTimeout(drawWind, 120); };
+B.addEventListener('pointerup', bonkOff); B.addEventListener('pointercancel', bonkOff); B.addEventListener('lostpointercapture', bonkOff);
+B.addEventListener('contextmenu', e => e.preventDefault());
+function updWind() {
+  if (!S.ch) return; const t = tiltWind(); let x = t[0] + S.fdx, y = t[1] + S.fdy; const l = Math.hypot(x, y); if (l > 1.15) { x *= 1.15 / l; y *= 1.15 / l; }
+  S.cx = x; S.cy = y; S.amp = Math.min(1, Math.hypot(x, y));
+  const b = S.amp > .95 ? 2 : S.amp > .5 ? 1 : 0; if (b > S.buzz) { S.buzz = b; vib(b === 2 ? 30 : 14); }
+}
+// the same rule as the game (windVec / makeSpec): which swing this wind-up makes
+function kindOf(dx, dy, amp) { if (amp < .18) return 'QUICK JAB'; let wx = -dx, wy = Math.max(dy, 0), wz = Math.min(dy, 0); const l = Math.hypot(wx, wy, wz) || 1; wy /= l; wz /= l; return wz < -.6 ? 'THRUST' : wy > .62 ? 'OVERHEAD' : 'SIDE SWING'; }
+function drawWind() {
+  const svg = $('arc'), k = $('kind');
+  if (!S.ch) { svg.innerHTML = ''; k.textContent = ''; return; }
+  const amp = S.amp || 0, col = amp < .4 ? '#ffffff' : amp < .75 ? '#ffd23f' : '#ff5a3d', kind = kindOf(S.cx, S.cy, amp);
+  const ex = clamp(S.cx, -1.15, 1.15) * 34, ey = -clamp(S.cy, -1.15, 1.15) * 34;
+  svg.innerHTML = `<circle r="36" fill="none" stroke="#2a1a3355" stroke-width="5"/><circle r="36" fill="none" stroke="${col}" stroke-width="5" stroke-dasharray="${(amp * 226).toFixed(1)} 300" transform="rotate(-90)"/>` +
+    `<line x1="0" y1="0" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}" stroke="#2a1a33" stroke-width="9" stroke-linecap="round"/><line x1="0" y1="0" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}" stroke="${col}" stroke-width="5" stroke-linecap="round"/><circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="6" fill="${col}" stroke="#2a1a33" stroke-width="3"/>`;
+  k.textContent = kind; k.style.color = col;
+}
+
+// ---------- buttons
+function hold(id, on, off) { const el = $(id);
+  el.addEventListener('pointerdown', e => { e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch (er) { } el.classList.add('down'); vib(10); on(); });
+  const up = e => { el.classList.remove('down'); off && off(); };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up); el.addEventListener('contextmenu', e => e.preventDefault()); }
+hold('block', () => S.bl = 1, () => S.bl = 0); hold('jump', () => S.j++); hold('dash', () => S.d++);
+const tap = (id, fn) => $(id).addEventListener('click', e => { e.preventDefault(); fn(); });
+tap('fPrev', () => { S.f = (Math.max(0, S.f) + FIGHTERS.length - 1) % FIGHTERS.length; drawPick(); vib(10); });
+tap('fNext', () => { S.f = (Math.max(0, S.f) + 1) % FIGHTERS.length; drawPick(); vib(10); });
+tap('wPrev', () => { S.w = (Math.max(0, S.w) + WEAPONS.length - 1) % WEAPONS.length; drawPick(); vib(10); });
+tap('wNext', () => { S.w = (Math.max(0, S.w) + 1) % WEAPONS.length; drawPick(); vib(10); });
+tap('go', () => { S.go++; vib(30); msg('Starting&hellip;'); });
+tap('again', () => { S.go++; vib(30); msg('Starting&hellip;'); });
+tap('tiltB', () => { S.tilt = !S.tilt; ls('tilt', S.tilt ? '1' : '0'); drawOpts(); });
+tap('invB', () => { S.inv = !S.inv; ls('inv', S.inv ? '1' : '0'); drawOpts(); });
+function drawOpts() { $('tiltB').textContent = 'Tilt wind-up: ' + (S.tilt ? 'on' : 'off'); $('tiltB').classList.toggle('on', S.tilt); $('invB').textContent = 'Invert: ' + (S.inv ? 'on' : 'off'); $('invB').classList.toggle('hide', !S.tilt);
+  $('bonkS').textContent = S.tilt ? 'hold + tilt the phone (or drag) to wind up, let go to swing' : 'hold + drag your thumb to wind up, let go to swing'; }
+drawOpts();
+function drawPick() { const F = FIGHTERS[Math.max(0, S.f)], W = WEAPONS[Math.max(0, S.w)];
+  $('fName').textContent = F[0]; $('fDesc').textContent = F[1]; $('wName').textContent = W[0]; $('wDesc').textContent = W[1]; $('chip').textContent = F[0]; $('chip').style.background = F[2]; }
+
+// ---------- link
+function connect(attempt) {
+  attempt = attempt || 1;
+  if (!window.Peer) { cmsg('Could not load the link library. Check the internet connection and reload.'); return; }
+  if (S.peer) try { S.peer.destroy(); } catch (e) { }
+  const fail = why => { if (attempt < 3) { cmsg('Connecting to screen <b>' + S.code + '</b>&hellip; (attempt ' + (attempt + 1) + ' of 3)'); setTimeout(() => connect(attempt + 1), 800); return; }
+    cmsg(why + '<br><small>Code: <b>' + S.code + '</b>. Keep the game open on the computer, with the phone and the computer on the internet, then tap Try again.</small>');
+    $('connect').disabled = false; $('connect').textContent = 'Try again'; if (!QS.get('c')) $('codeIn').classList.remove('hide'); };
+  cmsg('Connecting to screen <b>' + S.code + '</b>&hellip;' + (attempt > 1 ? ' (attempt ' + attempt + ' of 3)' : '')); $('connect').disabled = true;
+  const p = new Peer(peerOpts()); S.peer = p; let done = false;
+  const D = ['try ' + attempt, 'code ' + S.code]; const diag = x => { if (x) D.push(x); $('diag').textContent = D.join(' · '); }; diag();
+  const to0 = setTimeout(() => { if (!done) { done = true; fail('Could not reach the link server.'); } }, 10000);
+  p.on('open', () => {
+    clearTimeout(to0); diag('server ok');
+    const c = p.connect('bonkroyale-' + S.code, { reliable: false, serialization: 'json' }); S.conn = c;
+    c.on('error', e => diag('conn err ' + (e && (e.type || e.message))));
+    const to = setTimeout(() => { if (!c.open && !done) { done = true; fail('The screen was found but the direct link did not open (the network blocks it).'); } }, 12000);
+    c.on('open', () => { done = true; clearTimeout(to); vib(40); wake(); $('conn').classList.add('hide'); document.body.classList.add('live'); $('connect').disabled = false; msg('Connected!');
+      setTimeout(() => { if (!S.got && S.tilt) { S.tilt = false; drawOpts(); msg('No motion sensors: wind up by <b>dragging your thumb</b> on BONK.'); } }, 2500); });
+    c.on('data', onData);
+    c.on('close', () => { S.conn = null; document.body.classList.remove('live'); $('conn').classList.remove('hide'); cmsg('Disconnected from the screen.'); $('connect').textContent = 'Reconnect'; });
+  });
+  p.on('error', e => { diag('err ' + e.type); if (done) return; done = true; clearTimeout(to0);
+    if (e.type === 'peer-unavailable') { cmsg('No game screen with code <b>' + S.code + '</b>. Check the code on the computer (it changes every time the game page is reloaded).'); $('connect').disabled = false; $('connect').textContent = 'Try again'; $('codeIn').classList.remove('hide'); $('codeIn').value = S.code; S.code = ''; return; }
+    fail('Link problem (' + e.type + ').'); });
+}
+async function wake() { try { if ('wakeLock' in navigator) await navigator.wakeLock.request('screen'); } catch (e) { } }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.conn) wake(); });
+$('connect').onclick = async () => {
+  if (!S.code || !$('codeIn').classList.contains('hide') && $('codeIn').value.trim()) { S.code = $('codeIn').value.trim().toUpperCase(); if (S.code.length < 5) { cmsg('The code has 5 characters.'); return; } }
+  await askSensors();
+  try { const fs = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); if (fs) fs.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => { })).catch(() => { }); } catch (e) { }
+  connect();
+};
+// the input stream: state, not events (counters for one-shot actions), so a lost packet does not matter
+setInterval(() => {
+  updWind(); if (S.ch) drawWind();
+  if (!(S.conn && S.conn.open)) return;
+  try { S.conn.send({ t: 'i', mx: +S.mx.toFixed(2), my: +S.my.toFixed(2), ch: S.ch, cx: +S.cx.toFixed(3), cy: +S.cy.toFixed(3), tp: S.tp, bl: S.bl, j: S.j, d: S.d, f: S.f, w: S.w, go: S.go }); } catch (e) { }
+  if (S.lastSt && performance.now() - S.lastSt > 2500) msg('The screen is not answering&hellip;');
+}, 33);
+
+const ord = n => n + (n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th');
+const pctColor = p => p < 40 ? '#ffffff' : p < 80 ? '#ffe14a' : p < 130 ? '#ff9a3d' : '#ff3b4e';
+function flash(c) { document.body.classList.remove('hit', 'hurt', 'ko'); void document.body.offsetWidth; document.body.classList.add(c); }
+const FX = { hit: [25], big: [30, 20, 50], block: [12, 30, 12], hurt: [90], ko: [40, 40, 40, 40, 120], splash: [300, 80, 300], win: [60, 40, 60, 40, 300], beep: [15], go: [60] };
+function onData(d) {
+  if (!d || !d.t) return;
+  if (d.t === 'busy') { msg('Another phone is already the controller for this screen.'); return; }
+  if (d.t === 'fx') { vib(FX[d.k] || 20); if (d.k === 'hit' || d.k === 'big') flash('hit'); else if (d.k === 'hurt') flash('hurt'); else if (d.k === 'ko' || d.k === 'win') flash('ko');
+    if (d.k === 'ko' && d.who) msg('You bonked <b>' + d.who + '</b> into the drink!'); return; }
+  if (d.t !== 'st') return;
+  S.lastSt = performance.now();
+  if (S.f < 0) { S.f = d.f; S.w = d.w; drawPick(); }
+  else if (d.mode === 'menu' && (d.f !== S.f || d.w !== S.w) && performance.now() - (S.pickT || 0) > 600) { /* the screen changed it with the mouse */ S.f = d.f; S.w = d.w; drawPick(); }
+  $('alive').textContent = d.mode === 'menu' ? '' : d.alive + ' left';
+  $('pct').textContent = d.mode === 'menu' ? '' : d.pct + '%'; $('pct').style.color = pctColor(d.pct);
+  $('guard').firstElementChild.style.width = d.guard + '%';
+  const menu = d.mode === 'menu', out = d.mode === 'out' || d.mode === 'end';
+  $('lobby').classList.toggle('hide', !menu); $('out').classList.toggle('hide', !out);
+  B.classList.toggle('dis', d.mode !== 'fight');
+  if (d.mode !== S.mode) {
+    S.mode = d.mode;
+    if (menu) msg('Pick a fighter and a weapon, then <b>BONK!</b> (here or on the computer).');
+    if (d.mode === 'count') msg('Get ready&hellip;');
+    if (d.mode === 'fight') { vib(FX.go); msg('Left thumb: move &middot; hold <b>BONK</b> and ' + (S.tilt ? '<b>tilt</b>: turn = side swing, tip back = overhead, tip forward = thrust' : '<b>drag</b> to wind up') + ' &middot; let go to swing'); }
+    if (out) { $('outT').textContent = d.won ? 'CHAMPION!' : 'SPLASH!'; $('outP').innerHTML = d.won ? 'Last toy warrior standing!' : 'You placed <b>' + ord(d.place || 0) + '</b>' + (d.mode === 'out' ? ' &middot; ' + d.alive + ' still bonking' : '') + '.';
+      msg(d.won ? 'The crowd goes wild!' : 'Into the water! Tap <b>Play again</b>.'); }
+  }
+}
+['fPrev', 'fNext', 'wPrev', 'wNext'].forEach(id => $(id).addEventListener('click', () => S.pickT = performance.now()));
+drawPick();
+if (QS.get('auto') && S.code) $('connect').onclick();   // test hook: connect straight away
+// test hook: ?mock=menu|fight|out shows the controller with made-up screen data (layout check, no link)
+if (QS.get('mock')) { $('conn').classList.add('hide'); document.body.classList.add('live'); onData({ t: 'st', mode: QS.get('mock'), f: 0, w: 0, pct: 64, alive: 5, guard: 70, place: 4, won: 0 }); }
+window.__phone = S;
+})();
+</script>
+</body></html>

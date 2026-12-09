@@ -11,7 +11,7 @@ A split-screen party race where every phone is a steering wheel, a robot shooter
 | Tilt Rally | Split-screen 3D party racing: every phone is a steering wheel (tilt to steer, gas, brake to drift, nitro; linked with WebRTC and a QR code), toy cars from Kenney's Car Kit, three floating circuits with boost pads and kickers, CPU rivals; keyboard for two players too | 1–4 | [`tilt-rally/`](tilt-rally/) |
 | Steel Raid | On-rails robot shooter: your phone is the blaster (point to aim, big button to shoot, point it at the floor to take cover and reload), three levels (factory, neon city in the rain, rooftop at sunset with a boss), breakable armour, explosive barrels, slow motion; mouse mode too | 1 | [`steel-raid/`](steel-raid/) |
 | Steel Duel | First-person sword duel against combat robots: your phone is the katana (motion sensors, linked to the screen with WebRTC and a QR code), parries, breakable armour, slow-motion finishers; mouse mode too | 1 | [`steel-duel/`](steel-duel/) |
-| Bonk Royale | 3D party brawler battle royale: toy warriors with rubber weapons, mouse-drawn swings (side, overhead, thrust), shrinking arena | 1 (vs 7 bots) | [`bonk-royale/`](bonk-royale/) |
+| Bonk Royale | 3D party brawler battle royale: toy warriors with rubber weapons, mouse-drawn swings (side, overhead, thrust), shrinking arena; optional phone controller (thumb stick, hold BONK and tilt the phone to wind up; WebRTC + QR code) | 1 (vs 7 bots) | [`bonk-royale/`](bonk-royale/) |
 | Afterglow GP | 3D city circuit racing, split-screen | 1–2 | [`city-drive/`](city-drive/) |
 | Dino Frenzy | Arcade dinosaur race | 1–2 | [`dino-frenzy/`](dino-frenzy/) |
 | Fight! | 3D fighting game | 1–2 | [`fight/`](fight/) |
