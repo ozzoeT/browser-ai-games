@@ -77,7 +77,7 @@ body.hit #app{animation:hitf .18s}
   </div>
   <div class="row" id="tools"><button class="btn sec" id="center">Centre wheel</button><button class="btn sec" id="auto">Auto gas: off</button><button class="btn sec" id="sens">Steering: soft</button></div>
  </div>
- <div id="right"><button class="pad" id="nitro">NITRO<i></i></button><button class="pad" id="gas">GAS</button></div>
+ <div id="right"><button class="pad" id="nitro">NITRO<small>slide up from GAS</small><i></i></button><button class="pad" id="gas">GAS</button></div>
 </div>
 <div id="conn">
  <h1>Tilt <span>Rally</span></h1>
@@ -135,7 +135,16 @@ function hold(el, key) {
   el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); el.addEventListener('lostpointercapture', off);
   el.addEventListener('contextmenu', e => e.preventDefault());
 }
-hold($('gas'), 'g'); hold($('brake'), 'b'); hold($('nitro'), 'n'); hold($('sl'), 'tl'); hold($('sr'), 'tr');
+hold($('brake'), 'b');
+// GAS and NITRO are one touch zone: keep the thumb on GAS and slide it up onto NITRO (nitro also keeps the gas on)
+const RP = new Map();
+function rightZone(e) { const r = $('nitro').getBoundingClientRect(); return e.clientY <= r.bottom + 5 ? 'n' : 'g'; }
+function rightDraw() { let g = 0, n = 0; for (const z of RP.values()) { g = 1; if (z === 'n') n = 1; }
+  if (n && !S.n) vib(15); S.g = g; S.n = n; $('nitro').classList.toggle('down', !!n); $('gas').classList.toggle('down', g && [...RP.values()].includes('g')); }
+$('right').addEventListener('pointerdown', e => { e.preventDefault(); try { $('right').setPointerCapture(e.pointerId); } catch (er) { } RP.set(e.pointerId, rightZone(e)); if (!S.n) vib(8); rightDraw(); });
+$('right').addEventListener('pointermove', e => { if (!RP.has(e.pointerId)) return; e.preventDefault(); RP.set(e.pointerId, rightZone(e)); rightDraw(); });
+for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) $('right').addEventListener(ev, e => { RP.delete(e.pointerId); rightDraw(); });
+$('right').addEventListener('contextmenu', e => e.preventDefault()); hold($('sl'), 'tl'); hold($('sr'), 'tr');
 const tap = (id, fn) => $(id).addEventListener('click', e => { e.preventDefault(); fn(); });
 tap('prev', () => { S.c = (Math.max(0, S.c) + CARS.length - 1) % CARS.length; S.r = false; drawCar(); vib(10); });
 tap('next', () => { S.c = (Math.max(0, S.c) + 1) % CARS.length; S.r = false; drawCar(); vib(10); });
@@ -198,7 +207,7 @@ setInterval(() => {
   $('wheel').style.transform = 'rotate(' + (S.s * 90).toFixed(1) + 'deg)';
   if (!(S.conn && S.conn.open)) return;
   const racing = S.mode === 'race' || S.mode === 'count';
-  try { S.conn.send({ t: 'i', id: devId, s: +S.s.toFixed(3), g: (S.g || (S.auto && racing && !S.b)) ? 1 : 0, b: S.b, n: S.n, c: S.c, r: S.r, go: S.go }); } catch (e) { }
+  try { S.conn.send({ t: 'i', id: devId, s: +S.s.toFixed(3), g: (S.g || S.n || (S.auto && racing && !S.b)) ? 1 : 0, b: S.b, n: S.n, c: S.c, r: S.r, go: S.go }); } catch (e) { }
   if (performance.now() - S.lastSt > 2500 && S.lastSt) msg('The screen is not answering&hellip;');
 }, 33);
 
@@ -218,7 +227,7 @@ function onData(d) {
     else { $('picker').classList.remove('hide'); $('ready').classList.remove('hide'); $('go').textContent = 'Start race'; }
     if (lobby) { S.r = false; drawCar(); $('posBox').textContent = ''; $('lapBox').textContent = ''; msg('Pick your car on <b>' + d.track + '</b>, then <b>Start race</b> (here or on the screen).'); }
     if (d.mode === 'count') msg('Get ready&hellip; hold <b>GAS</b> right at the start for a boost!');
-    if (d.mode === 'race' && was === 'count') msg('Tilt to steer &middot; <b>BRAKE + steer</b> to drift &middot; <b>NITRO</b> when the bar is full');
+    if (d.mode === 'race' && was === 'count') msg('Tilt gently to steer &middot; <b>BRAKE + steer</b> to drift &middot; slide from <b>GAS</b> up to <b>NITRO</b>');
     if (res) msg(d.fin ? 'You finished <b>' + ord(d.fin) + '</b>! Tap <b>Race again</b>, or wait for the screen.' : 'Race over. Tap <b>Race again</b>.');
   }
   if ((d.mode === 'race' || d.mode === 'count') && !d.pos) msg('A race is on: you join the <b>next one</b>.');
