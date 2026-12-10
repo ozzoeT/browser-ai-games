@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pose Party (prototipo)</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #0b0614; color: #fff; font-family: system-ui, "Segoe UI", sans-serif; overflow: hidden; }
+  canvas#view { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+  video { display: none; }
+  #menu { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at center, rgba(40,10,70,.82), rgba(5,2,12,.95)); z-index: 5; }
+  #menu.hidden { display: none; }
+  .card { text-align: center; max-width: 560px; padding: 32px; }
+  h1 { font-size: 64px; margin: 0 0 4px; letter-spacing: 2px; background: linear-gradient(90deg,#ff3fa4,#ffd23f,#3ff0ff); -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 900; }
+  .sub { opacity: .75; margin-bottom: 22px; }
+  #status { min-height: 24px; margin: 14px 0; color: #ffd23f; }
+  button { font: inherit; font-weight: 800; font-size: 20px; padding: 14px 28px; margin: 6px; border: 0; border-radius: 14px; cursor: pointer; color: #160826; background: #ffd23f; box-shadow: 0 6px 0 #b08a12; }
+  button.alt { background: #3ff0ff; box-shadow: 0 6px 0 #1a9aa6; }
+  button:disabled { opacity: .35; cursor: default; }
+  button:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 2px 0 #b08a12; }
+  label { display: inline-flex; gap: 8px; align-items: center; margin: 8px 12px; opacity: .9; cursor: pointer; }
+  .tip { font-size: 14px; opacity: .6; margin-top: 18px; line-height: 1.5; }
+  #panel { position: fixed; right: 12px; top: 12px; width: 230px; background: rgba(10,4,20,.7); border-radius: 12px; padding: 10px 12px; font-size: 13px; z-index: 3; }
+  #panel.hidden { display: none; }
+  .row { display: flex; align-items: center; gap: 6px; margin: 2px 0; font-size: 12px; }
+  .row span { width: 120px; white-space: nowrap; }
+  .bar { flex: 1; height: 8px; background: rgba(255,255,255,.12); border-radius: 5px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: #3ff0ff; }
+  .row.na { opacity: .3; }
+  #panel .hint { opacity: .5; margin-top: 6px; font-size: 11px; }
+</style>
+</head>
+<body>
+<video id="cam" playsinline muted></video>
+<canvas id="view"></canvas>
+<div id="panel"></div>
+<div id="menu">
+  <div class="card">
+    <h1>POSE PARTY</h1>
+    <div class="sub">Guarda la sequenza, memorizzala, rifalla a tempo di musica.</div>
+    <div id="status">Carico il modello…</div>
+    <div>
+      <button id="btnFree" class="alt" disabled>Prova le pose</button>
+      <button id="btnPlay" disabled>Gioca</button>
+    </div>
+    <div>
+      <label><input type="checkbox" id="optLegs"> Pose con le gambe (serve il corpo intero)</label>
+      <label><input type="checkbox" id="optVoice"> Voce</label>
+    </div>
+    <div class="tip">Mettiti a 2–3 metri dalla camera, con buona luce davanti.<br>
+      Tasti: <b>D</b> mostra/nasconde il pannello delle pose, <b>Z</b> inquadratura intera/schermo pieno, <b>Esc</b> torna al menu.<br>
+      La camera è elaborata solo sul tuo computer: nessun video esce dal browser.</div>
+  </div>
+</div>
+
+<script type="module">
+import { PoseLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+
+// ---------- setup ----------
+const video = document.getElementById('cam');
+const cv = document.getElementById('view');
+const g = cv.getContext('2d');
+const panel = document.getElementById('panel');
+const menu = document.getElementById('menu');
+const statusEl = document.getElementById('status');
+const btnFree = document.getElementById('btnFree');
+const btnPlay = document.getElementById('btnPlay');
+let W = 0, H = 0, DPR = 1;
+function resize() { DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; g.setTransform(DPR, 0, 0, DPR, 0, 0); }
+addEventListener('resize', resize); resize();
+
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const ramp = (v, a, b) => clamp((v - a) / (b - a));
+const dist = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
+
+// ---------- poses ----------
+// Body coordinates: origin = middle of the shoulders, unit = shoulder width,
+// x > 0 toward the player's LEFT, y > 0 up. "Destro/sinistro" = the player's own side.
+const IDX = { N: 0, LS: 11, RS: 12, LE: 13, RE: 14, LW: 15, RW: 16, LH: 23, RH: 24, LK: 25, RK: 26, LA: 27, RA: 28 };
+const HIPS = ['LH', 'RH'], LEGS = ['LH', 'RH', 'LK', 'RK', 'LA', 'RA'];
+
+const BASE = { H: [0, .75], LS: [.5, 0], RS: [-.5, 0], LE: [.62, -.7], RE: [-.62, -.7], LW: [.68, -1.35], RW: [-.68, -1.35],
+  LH: [.33, -1.6], RH: [-.33, -1.6], LK: [.36, -2.8], RK: [-.36, -2.8], LA: [.38, -3.95], RA: [-.38, -3.95] };
+const fig = o => Object.assign({}, BASE, o);
+// a pose that counts on either side: score the body as is and mirrored (left <-> right)
+function mirrorBody(b) {
+  const m = { S: b.S, tilt: b.tilt };
+  for (const k in b) if (typeof b[k] === 'object') { const s = k[0] === 'L' ? 'R' + k.slice(1) : k[0] === 'R' ? 'L' + k.slice(1) : k; m[s] = { x: -b[k].x, y: b[k].y, v: b[k].v }; }
+  return m;
+}
+const either = f => b => Math.max(f(b), f(mirrorBody(b)));
+// hand anywhere around the waist: from just below the hip joint up to the bottom of the ribs (sx = +1 left, -1 right)
+const onHip = (w, hipY, sx) => Math.min(ramp(w.y, hipY - .45, hipY - .2), ramp(w.y, hipY + 1.05, hipY + .75), ramp(sx * w.x, .05, .25), ramp(sx * w.x, 1.15, .9));
+// rotate head, shoulders and arms around the hips (a figure leaning sideways)
+function leanUpper(f, deg) {
+  const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), o = { ...f };
+  for (const k of ['H', 'LS', 'RS', 'LE', 'RE', 'LW', 'RW']) { const x = f[k][0], y = f[k][1] + 1.6; o[k] = [x * c - y * s, x * s + y * c - 1.6]; }
+  return o;
+}
+
+const POSES = [
+  { id: 'up', name: 'BRACCIA SU', say: 'braccia su', color: '#ffd23f', need: [], legs: false,
+    fig: fig({ LE: [.75, .7], LW: [.95, 1.4], RE: [-.75, .7], RW: [-.95, 1.4] }),
+    score: b => Math.min(ramp(b.LW.y, 1.0, 1.45), ramp(b.RW.y, 1.0, 1.45), ramp(b.LE.y, .25, .6), ramp(b.RE.y, .25, .6)) },
+  { id: 't', name: 'T', say: 'ti', color: '#3ff0ff', need: [], legs: false,
+    fig: fig({ LE: [1.2, 0], LW: [1.9, 0], RE: [-1.2, 0], RW: [-1.9, 0] }),
+    score: b => Math.min(ramp(b.LW.x, 1.0, 1.5), ramp(-b.RW.x, 1.0, 1.5), ramp(Math.abs(b.LW.y), .6, .3), ramp(Math.abs(b.RW.y), .6, .3), ramp(b.tilt, 13, 8)) },
+  { id: 'rup', name: 'DESTRO SU', say: 'destro su', color: '#ff3fa4', need: [], legs: false,
+    fig: fig({ RE: [-.7, .7], RW: [-.85, 1.4] }),
+    score: b => Math.min(ramp(b.RW.y, .75, 1.15), ramp(b.LW.y, -.2, -.6), ramp(-b.RW.x, 1.6, 1.3), 1 - Math.min(onHip(b.LW, b.LH.y, 1), ramp(b.LE.x, .7, .95))) },
+  { id: 'lup', name: 'SINISTRO SU', say: 'sinistro su', color: '#8a5cff', need: [], legs: false,
+    fig: fig({ LE: [.7, .7], LW: [.85, 1.4] }),
+    score: b => Math.min(ramp(b.LW.y, .75, 1.15), ramp(b.RW.y, -.2, -.6), ramp(b.LW.x, 1.6, 1.3), 1 - Math.min(onHip(b.RW, b.RH.y, -1), ramp(-b.RE.x, .7, .95))) },  // not DISCO (other hand on the waist)
+  { id: 'head', name: 'MANI IN TESTA', say: 'mani in testa', color: '#7dff6a', need: [], legs: false,
+    fig: fig({ LE: [1.05, .55], LW: [.3, 1.1], RE: [-1.05, .55], RW: [-.3, 1.1] }),
+    score: b => { const top = { x: b.N.x, y: b.N.y + .3 };
+      return Math.min(ramp(dist(b.LW, top), .8, .45), ramp(dist(b.RW, top), .8, .45), ramp(b.LE.y, -.2, .2), ramp(b.RE.y, -.2, .2)); } },
+  { id: 'hips', name: 'MANI SUI FIANCHI', say: 'fianchi', color: '#ff8a3f', need: HIPS, legs: false,
+    fig: fig({ LE: [1.0, -.7], LW: [.45, -1.3], RE: [-1.0, -.7], RW: [-.45, -1.3] }),
+    score: b => Math.min(onHip(b.LW, b.LH.y, 1), onHip(b.RW, b.RH.y, -1), ramp(b.LE.x, .7, .95), ramp(-b.RE.x, .7, .95)) },
+  { id: 'cross', name: 'BRACCIA INCROCIATE', say: 'braccia incrociate', color: '#ff5f5f', need: [], legs: false,
+    fig: fig({ LE: [.45, -.85], LW: [-.3, -.3], RE: [-.45, -.85], RW: [.3, -.3] }),
+    // wrists swapped sides (left wrist to the right of the right one), at chest height: hands on the shoulders or tucked under the elbows
+    score: b => Math.min(ramp(b.RW.x - b.LW.x, .08, .25), ramp(b.LW.y, -1.25, -.95), ramp(b.RW.y, -1.25, -.95), ramp(b.LW.y, .5, .2), ramp(b.RW.y, .5, .2)) },
+  { id: 'squat', name: 'SQUAT', say: 'squat', color: '#3fa4ff', need: LEGS, legs: true,
+    fig: fig({ LK: [.8, -2.05], LA: [.55, -2.6], RK: [-.8, -2.05], RA: [-.55, -2.6], LE: [.95, -.6], LW: [.95, -1.0], RE: [-.95, -.6], RW: [-.95, -1.0] }),
+    score: b => { const hipY = (b.LH.y + b.RH.y) / 2, ankY = (b.LA.y + b.RA.y) / 2;
+      const r = (hipY - ankY) / Math.max(.3, -hipY); // leg height / torso height (~1.6 standing)
+      return Math.min(ramp(r, 1.3, .95), ramp(Math.abs(b.LK.y - b.RK.y), .5, .25)); } },
+  { id: 'knee', name: 'GINOCCHIO SU', say: 'ginocchio', color: '#f03fff', need: LEGS, legs: true,
+    fig: fig({ RK: [-.45, -1.75], RA: [-.35, -2.75], LE: [.95, -.5], LW: [1.25, -.9], RE: [-.95, -.5], RW: [-1.25, -.9] }),
+    score: b => Math.max(
+      Math.min(ramp(b.LK.y - b.LH.y, -.9, -.55), ramp(b.RK.y - b.RH.y, -.85, -1.05)),
+      Math.min(ramp(b.RK.y - b.RH.y, -.9, -.55), ramp(b.LK.y - b.LH.y, -.85, -1.05))) },
+  // ---- pose strambe (quelle con "either" valgono da entrambi i lati) ----
+  { id: 'dab', name: 'DAB', say: 'dab', color: '#ffe14f', need: [], legs: false,
+    fig: fig({ H: [.15, .6], LE: [1.05, .4], LW: [1.6, .95], RE: [-.8, .35], RW: [.3, .5] }),
+    // one arm stretched out and up (any diagonal), the other bent up in front of the face with the wrist toward the stretched side
+    score: either(b => Math.min(ramp(dist(b.LW, b.LS), .6, .9), ramp(b.LW.x, .55, .9), ramp(b.LW.y, .05, .4),
+      ramp(b.RW.x, -.35, -.05), ramp(b.RW.y, -.6, -.25), ramp(b.RE.y, -.65, -.3))) },
+  { id: 'disco', name: 'DISCO', say: 'disco', color: '#ff4fd8', need: HIPS, legs: false,
+    fig: fig({ LE: [.8, .65], LW: [1.2, 1.35], RE: [-1.0, -.7], RW: [-.45, -1.3] }),
+    score: either(b => Math.min(ramp(b.LW.y, .9, 1.3), ramp(b.LW.x, .45, .85), onHip(b.RW, b.RH.y, -1), ramp(-b.RE.x, .7, .95))) },
+  { id: 'chicken', name: 'POLLO', say: 'pollo', color: '#fff1a8', need: [], legs: false,
+    fig: fig({ LE: [1.1, -.45], LW: [.45, -.2], RE: [-1.1, -.45], RW: [-.45, -.2] }),
+    score: b => Math.min(ramp(dist(b.LW, b.LS), .7, .4), ramp(dist(b.RW, b.RS), .7, .4), ramp(b.LE.x, .8, 1.05), ramp(-b.RE.x, .8, 1.05), ramp(b.LE.y, -1.0, -.6), ramp(b.RE.y, -1.0, -.6)) },
+  { id: 'zombie', name: 'ZOMBIE', say: 'zombi', color: '#9cff3f', need: [], legs: false,
+    fig: fig({ LE: [.55, -.15], LW: [.42, -.12], RE: [-.55, -.15], RW: [-.42, -.12] }),
+    score: b => Math.min(ramp(Math.abs(b.LW.y + .1), .55, .3), ramp(Math.abs(b.RW.y + .1), .55, .3), ramp(b.LW.x, 1.0, .75), ramp(-b.RW.x, 1.0, .75),
+      ramp(b.LW.x, 0, .2), ramp(-b.RW.x, 0, .2), ramp(b.LE.x, .95, .75), ramp(-b.RE.x, .95, .75), ramp(b.LE.y, -.75, -.45), ramp(b.RE.y, -.75, -.45)) },
+  { id: 'plane', name: 'AEREO', say: 'aereo', color: '#4fc3ff', need: [], legs: false,
+    fig: leanUpper(fig({ LE: [1.2, 0], LW: [1.9, 0], RE: [-1.2, 0], RW: [-1.9, 0] }), 28),
+    // wings: arms straight, spread and near shoulder height, tilted on screen (the lean tells it apart from the T;
+    // shoulder height tells it apart from one arm up with the other hanging a bit open)
+    score: b => Math.min(ramp(dist(b.LW, b.RW), 2.3, 2.8), ramp(dist(b.LW, b.LS), 1.15, 1.4), ramp(dist(b.RW, b.RS), 1.15, 1.4), ramp(b.LW.x, 1.05, 1.35), ramp(-b.RW.x, 1.05, 1.35),
+      ramp(Math.abs((b.LW.y + b.RW.y) / 2), .6, .35), ramp(Math.abs(b.LW.y), .95, .7), ramp(Math.abs(b.RW.y), .95, .7), ramp(b.tilt, 7, 13), ramp(b.tilt, 70, 55)) },
+  { id: 'muscle', name: 'MUSCOLI', say: 'muscoli', color: '#ff7a3f', need: [], legs: false,
+    fig: fig({ LE: [1.15, 0], LW: [1.1, .8], RE: [-1.15, 0], RW: [-1.1, .8] }),
+    score: b => Math.min(ramp(b.LE.x, .7, .95), ramp(-b.RE.x, .7, .95), ramp(Math.abs(b.LE.y), .6, .35), ramp(Math.abs(b.RE.y), .6, .35),
+      ramp(b.LW.y - b.LE.y, .12, .35), ramp(b.RW.y - b.RE.y, .12, .35), ramp(b.LW.x, .35, .6), ramp(-b.RW.x, .35, .6)) },
+  { id: 'robot', name: 'ROBOT', say: 'robot', color: '#c0c8d8', need: [], legs: false,
+    fig: fig({ LE: [1.15, 0], LW: [1.15, .8], RE: [-1.15, 0], RW: [-1.15, -.8] }),
+    score: either(b => Math.min(ramp(b.LE.x, .8, 1.05), ramp(-b.RE.x, .8, 1.05), ramp(Math.abs(b.LE.y), .55, .3), ramp(Math.abs(b.RE.y), .55, .3),
+      ramp(b.LW.y, .3, .65), ramp(b.RW.y, -.3, -.65), ramp(b.LW.x, .35, .6), ramp(-b.RW.x, .35, .6), ramp(Math.abs(b.LW.x - b.LE.x), .45, .25), ramp(Math.abs(b.RW.x - b.RE.x), .45, .25))) },
+  { id: 'penguin', name: 'PINGUINO', say: 'pinguino', color: '#e8f4ff', need: [], legs: false,
+    fig: fig({ LE: [.75, -.75], LW: [1.2, -1.35], RE: [-.75, -.75], RW: [-1.2, -1.35] }),
+    score: b => Math.min(ramp(b.LW.y, -.85, -1.15), ramp(b.RW.y, -.85, -1.15), ramp(b.LW.x, .85, 1.1), ramp(-b.RW.x, .85, 1.1)) },
+  { id: 'pray', name: 'MANI GIUNTE', say: 'mani giunte', color: '#ffc6ff', need: [], legs: false,
+    fig: fig({ LE: [.7, -.75], LW: [.07, -.45], RE: [-.7, -.75], RW: [-.07, -.45] }),
+    score: b => { const my = (b.LW.y + b.RW.y) / 2;
+      return Math.min(ramp(dist(b.LW, b.RW), .4, .22), ramp(b.RW.x - b.LW.x, .15, .03), ramp(Math.abs((b.LW.x + b.RW.x) / 2), .35, .15), ramp(my, -1.2, -.9), ramp(my, .45, .15)); } },
+  { id: 'star', name: 'STELLA', say: 'stella', color: '#ffd700', need: LEGS, legs: true,
+    fig: fig({ LE: [1.0, .5], LW: [1.55, 1.05], RE: [-1.0, .5], RW: [-1.55, 1.05], LK: [.75, -2.7], LA: [1.15, -3.75], RK: [-.75, -2.7], RA: [-1.15, -3.75] }),
+    score: b => Math.min(ramp(b.LW.y, .45, .85), ramp(b.RW.y, .45, .85), ramp(b.LW.x, .9, 1.2), ramp(-b.RW.x, .9, 1.2), ramp(b.LA.x - b.RA.x, 1.4, 1.9)) },
+  { id: 'kick', name: 'CALCIO', say: 'calcio', color: '#ff3f3f', need: LEGS, legs: true,
+    fig: fig({ LK: [1.0, -2.5], LA: [1.75, -3.15], LE: [.9, -.5], LW: [1.25, -.9], RE: [-.95, -.4], RW: [-1.45, -.75] }),
+    score: either(b => Math.min(ramp(b.LA.x - b.LH.x, .9, 1.35), ramp(b.LA.y - b.RA.y, .3, .65))) },
+];
+const HINTS = {
+  up: 'entrambe le braccia dritte in alto', rup: 'solo il braccio destro in alto', lup: 'solo il braccio sinistro in alto',
+  head: 'mani sopra la testa, gomiti in fuori', hips: 'mani in vita, gomiti in fuori', cross: 'incrocia le braccia sul petto',
+  squat: 'piegati sulle ginocchia', knee: 'alza un ginocchio', dab: 'un braccio teso in diagonale, la faccia nel gomito dell\'altro',
+  disco: 'un braccio in alto in diagonale, l\'altra mano in vita', chicken: 'mani sotto le ascelle, sbatti i gomiti',
+  zombie: 'braccia tese in avanti verso la camera', t: 'braccia tese ai lati, dritte', plane: 'braccia ad ali e inclina tutto il corpo di lato',
+  muscle: 'gomiti in fuori all\'altezza delle spalle, pugni in su', robot: 'gomiti in fuori, un avambraccio su e uno giù',
+  penguin: 'braccia giù e mani aperte in fuori', pray: 'mani unite davanti al petto', star: 'braccia e gambe aperte', kick: 'una gamba tesa di lato',
+};
+POSES.forEach(p => p.hint = HINTS[p.id] || '');
+const POSE = Object.fromEntries(POSES.map(p => [p.id, p]));
+
+// ---------- side panel ----------
+panel.innerHTML = POSES.map(p => `<div class="row" id="r_${p.id}" title="${p.hint}"><span>${p.name}</span><div class="bar"><i style="background:${p.color}"></i></div></div>`).join('')
+  + '<div class="hint">D per nascondere</div>';
+const bars = Object.fromEntries(POSES.map(p => [p.id, document.querySelector(`#r_${p.id} i`)]));
+const rows = Object.fromEntries(POSES.map(p => [p.id, document.getElementById('r_' + p.id)]));
+
+// ---------- model + camera ----------
+let landmarker = null, smooth = null, body = null, scores = {}, available = {};
+let lastVideoTime = -1;
+
+async function init() {
+  try {
+    const files = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
+    const make = delegate => PoseLandmarker.createFromOptions(files, {
+      baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task", delegate },
+      runningMode: 'VIDEO', numPoses: 1 });
+    try { landmarker = await make('GPU'); } catch (e) { console.warn('GPU non disponibile, uso la CPU', e); landmarker = await make('CPU'); }
+    statusEl.textContent = 'Accendo la camera…';
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1920 }, height: { ideal: 1080 }, facingMode: 'user', resizeMode: 'none' }, audio: false });
+    const track = stream.getVideoTracks()[0];
+    try { const caps = track.getCapabilities ? track.getCapabilities() : {};
+      if (caps.zoom) await track.applyConstraints({ advanced: [{ zoom: caps.zoom.min }] });
+    } catch (e) { console.warn('zoom non regolabile', e); }
+    console.log('camera', track.getSettings());
+    video.srcObject = stream;
+    await video.play();
+    statusEl.textContent = 'Pronto! Fai un passo indietro.';
+    btnFree.disabled = btnPlay.disabled = false;
+  } catch (e) {
+    console.error(e);
+    statusEl.textContent = 'Errore: ' + (e.name === 'NotAllowedError' ? 'permesso camera negato.' : e.message);
+  }
+}
+init();
+
+function detect() {
+  if (!landmarker || video.readyState < 2 || video.currentTime === lastVideoTime) return;
+  lastVideoTime = video.currentTime;
+  const res = landmarker.detectForVideo(video, performance.now());
+  const lm = res.landmarks && res.landmarks[0];
+  if (!lm) { smooth = null; body = null; scores = {}; return; }
+  if (!smooth) smooth = lm.map(p => ({ ...p }));
+  else lm.forEach((p, i) => { const s = smooth[i]; const a = .55; s.x += (p.x - s.x) * a; s.y += (p.y - s.y) * a; s.visibility = p.visibility; });
+  body = toBody(smooth);
+  for (const p of POSES) {
+    available[p.id] = p.need.every(k => body[k].v > .5);
+    scores[p.id] = available[p.id] && body.S > 8 ? p.score(body) : 0;
+  }
+}
+
+function toBody(lm) {
+  const vw = video.videoWidth, vh = video.videoHeight;
+  const pt = i => ({ x: lm[i].x * vw, y: lm[i].y * vh });
+  const ls = pt(IDX.LS), rs = pt(IDX.RS);
+  const c = { x: (ls.x + rs.x) / 2, y: (ls.y + rs.y) / 2 };
+  const S = Math.max(1, dist(ls, rs));
+  const ux = (ls.x - rs.x) / S, uy = (ls.y - rs.y) / S, vx = uy, vy = -ux;
+  const lw = pt(IDX.LW), rw = pt(IDX.RW);
+  let tilt = Math.abs(Math.atan2(lw.y - rw.y, lw.x - rw.x)) * 180 / Math.PI; if (tilt > 90) tilt = 180 - tilt;
+  const b = { S, tilt };
+  for (const [k, i] of Object.entries(IDX)) {
+    const p = pt(i), dx = p.x - c.x, dy = p.y - c.y;
+    b[k] = { x: (dx * ux + dy * uy) / S, y: (dx * vx + dy * vy) / S, v: lm[i].visibility ?? 1 };
+  }
+  return b;
+}
+
+// ---------- drawing helpers ----------
+let fitAll = true; // Z: whole frame / fill screen
+function videoRect() {
+  const vw = video.videoWidth || 16, vh = video.videoHeight || 9;
+  const s = (fitAll ? Math.min : Math.max)(W / vw, H / vh), dw = vw * s, dh = vh * s;
+  return { x: (W - dw) / 2, y: (H - dh) / 2, w: dw, h: dh };
+}
+const BONES = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28]];
+
+function drawCamera(t) {
+  g.fillStyle = '#0b0614'; g.fillRect(0, 0, W, H);
+  if (video.readyState >= 2) {
+    const r = videoRect();
+    g.save(); g.translate(W, 0); g.scale(-1, 1);
+    g.globalAlpha = .55; g.drawImage(video, W - r.x - r.w, r.y, r.w, r.h); g.restore();
+    g.globalAlpha = 1;
+    // purple tint
+    g.fillStyle = 'rgba(40,0,70,.35)'; g.fillRect(0, 0, W, H);
+  }
+  if (!smooth) return;
+  const r = videoRect();
+  const sp = i => ({ x: W - (r.x + smooth[i].x * r.w), y: r.y + smooth[i].y * r.h });
+  g.lineCap = 'round';
+  const hue = (t * 60) % 360;
+  for (const [a, b] of BONES) {
+    if (smooth[a].visibility < .4 || smooth[b].visibility < .4) continue;
+    const p = sp(a), q = sp(b);
+    const lit = performance.now() < glow.until;
+    g.strokeStyle = lit ? glow.color : `hsla(${hue},100%,65%,.35)`; g.lineWidth = lit ? 30 : 22; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke();
+    g.strokeStyle = '#fff'; g.lineWidth = 6; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke();
+  }
+  const n = sp(0), S = dist(sp(11), sp(12));
+  g.strokeStyle = '#fff'; g.lineWidth = 5; g.beginPath(); g.arc(n.x, n.y, S * .38, 0, Math.PI * 2); g.stroke();
+}
+
+// stick figure of a pose template, mirrored like the camera (player's right on screen right)
+function drawFigure(f, cx, cy, size, color, alpha = 1) {
+  const s = size / 5.4;
+  const P = k => ({ x: cx - f[k][0] * s, y: cy - (f[k][1] + 1.4) * s });
+  const seg = [['LS', 'RS'], ['LS', 'LE'], ['LE', 'LW'], ['RS', 'RE'], ['RE', 'RW'], ['LS', 'LH'], ['RS', 'RH'], ['LH', 'RH'], ['LH', 'LK'], ['LK', 'LA'], ['RH', 'RK'], ['RK', 'RA']];
+  g.save(); g.globalAlpha = alpha; g.lineCap = g.lineJoin = 'round';
+  for (const pass of [0, 1]) {
+    g.strokeStyle = pass ? color : 'rgba(0,0,0,.55)';
+    g.lineWidth = pass ? s * .32 : s * .52;
+    for (const [a, b] of seg) { const p = P(a), q = P(b); g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke(); }
+    const h = P('H'); g.beginPath(); g.arc(h.x, h.y, s * .4, 0, Math.PI * 2); g.stroke();
+    for (const k of ['LW', 'RW']) { const w = P(k); g.beginPath(); g.arc(w.x, w.y, s * (pass ? .2 : .26), 0, Math.PI * 2); g.fillStyle = g.strokeStyle; g.fill(); }
+  }
+  g.restore();
+}
+
+function text(str, x, y, size, color = '#fff', align = 'center', alpha = 1) {
+  g.save(); g.globalAlpha = alpha; g.font = `900 ${size}px system-ui, "Segoe UI", sans-serif`; g.textAlign = align; g.textBaseline = 'middle';
+  g.lineWidth = size * .16; g.strokeStyle = 'rgba(0,0,0,.65)'; g.lineJoin = 'round'; g.strokeText(str, x, y);
+  g.fillStyle = color; g.fillText(str, x, y); g.restore();
+}
+
+// ---------- audio ----------
+let actx = null, master = null, comp = null, bus = null, duck = null, sfx = null, delayIn = null, delayNode = null, noiseBuf = null;
+const START_BPM = 108, MAX_BPM = 150, BPM_STEP = 4;
+let bpm = START_BPM, spb = 60 / bpm, nextBeatTime = 0, beatCount = 0, musicOn = false;
+const CHORDS = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]]; // Am F C G
+// lead hook: 8 eighth notes per bar, -1 = rest; two 4-bar phrases (call and answer)
+const HOOK = [
+  [[69, -1, 72, 69, 76, -1, 74, 72], [72, -1, 69, 72, 74, 72, 69, 67], [67, -1, 72, 67, 76, -1, 79, 76], [74, -1, 71, 74, 79, 76, 74, 71]],
+  [[76, -1, 76, 74, 72, -1, 69, 72], [77, -1, 76, 72, 69, -1, 72, 74], [79, -1, 76, 72, 76, -1, 72, 67], [74, 71, 67, 71, 74, -1, 79, -1]]];
+const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+
+function audioInit() {
+  if (actx) return;
+  actx = new AudioContext();
+  master = actx.createGain(); master.gain.value = .7; master.connect(actx.destination);
+  comp = actx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4; comp.attack.value = .004; comp.release.value = .15; comp.connect(master);
+  duck = actx.createGain(); duck.connect(comp);          // music bus, pumped by the kick
+  bus = actx.createGain(); bus.gain.value = 1; bus.connect(duck);
+  sfx = actx.createGain(); sfx.gain.value = 1; sfx.connect(master);
+  // echo send for lead and arp
+  delayIn = actx.createGain(); delayIn.gain.value = 1;
+  delayNode = actx.createDelay(1.5); const fb = actx.createGain(); fb.gain.value = .33; const dl = actx.createBiquadFilter(); dl.type = 'lowpass'; dl.frequency.value = 2800;
+  delayIn.connect(delayNode); delayNode.connect(dl); dl.connect(fb); fb.connect(delayNode); dl.connect(bus);
+  noiseBuf = actx.createBuffer(1, actx.sampleRate * 2, actx.sampleRate);
+  const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  setInterval(scheduler, 25);
+}
+function env(node, t, a, peak, dec) { node.gain.setValueAtTime(0, t); node.gain.linearRampToValueAtTime(peak, t + a); node.gain.exponentialRampToValueAtTime(.0001, t + a + dec); }
+// synth voice: oscillator -> lowpass (optional envelope) -> gain envelope -> dest (+ optional echo send)
+function syn(t, midi, dur, vol, o = {}) {
+  const { type = 'sawtooth', cut = 1200, q = 1, a = .005, fenv = 0, det = 0, dest = bus, echo = 0 } = o;
+  const osc = actx.createOscillator(); osc.type = type; osc.frequency.value = mtof(midi); osc.detune.value = det;
+  const f = actx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = q;
+  if (fenv) { f.frequency.setValueAtTime(cut * fenv, t); f.frequency.exponentialRampToValueAtTime(cut, t + Math.max(.03, dur * .7)); } else f.frequency.value = cut;
+  const e = actx.createGain(); env(e, t, a, vol, dur);
+  osc.connect(f).connect(e).connect(dest);
+  if (echo) { const s = actx.createGain(); s.gain.value = echo; e.connect(s).connect(delayIn); }
+  osc.start(t); osc.stop(t + a + dur + .05);
+}
+function noise(t, freq, dur, vol, type = 'highpass', dest = comp, q = 1) {
+  const s = actx.createBufferSource(); s.buffer = noiseBuf; s.playbackRate.value = .9 + Math.random() * .2;
+  const f = actx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+  const e = actx.createGain(); env(e, t, .002, vol, dur); s.connect(f).connect(e).connect(dest); s.start(t, Math.random()); s.stop(t + dur + .05);
+}
+function kick(t, vol = 1) {
+  const o = actx.createOscillator(), e = actx.createGain(); o.frequency.setValueAtTime(170, t); o.frequency.exponentialRampToValueAtTime(42, t + .12);
+  env(e, t, .002, vol, .32); o.connect(e).connect(comp); o.start(t); o.stop(t + .4);
+  noise(t, 4000, .012, .25 * vol);
+  // sidechain pump on the music bus
+  duck.gain.cancelScheduledValues(t); duck.gain.setValueAtTime(.25, t); duck.gain.linearRampToValueAtTime(1, t + spb * .5);
+}
+function clap(t, vol = .5) { for (let i = 0; i < 3; i++) noise(t + i * .011, 1400, i < 2 ? .02 : .2, vol, 'bandpass', comp, 1.5); }
+function hat(t, vol, open = false) { noise(t, 8500, open ? .18 : .03, vol); }
+function snare(t, vol) { noise(t, 1900, .1, vol, 'bandpass', comp, .8); syn(t, 50, .06, vol * .5, { type: 'triangle', cut: 4000, dest: comp }); }
+function riser(t, dur) {
+  const s = actx.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
+  const f = actx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 2; f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(7000, t + dur);
+  const e = actx.createGain(); e.gain.setValueAtTime(.01, t); e.gain.exponentialRampToValueAtTime(.3, t + dur); e.gain.linearRampToValueAtTime(0, t + dur + .02);
+  s.connect(f).connect(e).connect(comp); s.start(t); s.stop(t + dur + .05);
+}
+function blip(midi, vol = .25) {
+  if (!actx) return; const t = actx.currentTime;
+  syn(t, midi, .16, vol, { type: 'square', cut: 3500, dest: sfx }); syn(t + .07, midi + 7, .2, vol * .7, { type: 'square', cut: 3500, dest: sfx });
+}
+
+// what the music should do at time t, from the game phase
+function sectionAt(t) {
+  const r = round;
+  if (!r || mode !== 'game') return 'groove';
+  if (t >= r.goStart - .01 && t < r.playStart - .01) return 'build';
+  if (t >= r.playStart - .01 && t < r.end - .01) return 'drop';
+  return 'groove';
+}
+
+function scheduleBeat(t, n) {
+  const sec = sectionAt(t), bar = Math.floor(n / 4), b = n % 4, ch = CHORDS[bar % 4];
+  const s16 = spb / 4;
+  delayNode.delayTime.setValueAtTime(spb * .75, t);
+  if (sec === 'build') {
+    const r = round, k = Math.round((t - r.goStart) / spb);          // 0..3
+    if (k === 0) riser(t, 4 * spb);
+    if (k < 2) kick(t, .9);
+    const steps = k < 2 ? 2 : 4;                                      // snare roll: eighths, then sixteenths
+    for (let i = 0; i < steps; i++) snare(t + i * spb / steps, .12 + .1 * (k * 4 + i) / 16);
+    // pad holds, filter opening
+    if (k === 0) for (const m of ch) for (const det of [-9, 9]) syn(t, m, 4 * spb, .03, { cut: 900, fenv: .5, det });
+    syn(t, ch[0] - 12 + (k === 3 ? 12 : 0), spb * .9, .12, { cut: 400 + k * 500 });
+    return;
+  }
+  const drop = sec === 'drop';
+  if (drop && round && Math.abs(t - round.playStart) < .02) noise(t, 5000, 1.6, .28);   // crash on the drop
+  kick(t);
+  if (b === 1 || b === 3) clap(t, drop ? .55 : .45);
+  hat(t + spb / 2, drop ? .16 : .12, true);
+  hat(t + s16, .05); hat(t + 3 * s16, .06);
+  if (drop) hat(t, .05);
+  // rolling bass on the off-beats (gallop in the drop)
+  const root = ch[0] - 12;
+  syn(t + spb / 2, root, spb * .4, .3, { cut: 380, fenv: 4, q: 4 });
+  if (drop) syn(t + 3 * s16, root + 12, spb * .2, .2, { cut: 500, fenv: 4, q: 4 });
+  else syn(t + 3 * s16, root, spb * .18, .14, { cut: 320, fenv: 3, q: 3 });
+  // supersaw pad, once per bar
+  if (b === 0) for (const m of ch) for (const det of [-12, 0, 12]) syn(t, m, 4 * spb, drop ? .025 : .02, { cut: drop ? 2600 : 1100, a: .03, det });
+  if (drop) {
+    // lead hook (two eighths per beat), square + saw with echo
+    const phrase = HOOK[Math.floor(bar / 4) % 2][bar % 4];
+    for (let i = 0; i < 2; i++) {
+      const m = phrase[b * 2 + i]; if (m < 0) continue;
+      const tt = t + i * spb / 2;
+      syn(tt, m, spb * .42, .07, { type: 'square', cut: 3200, fenv: 1.6, echo: .35 });
+      syn(tt, m + 12, spb * .3, .025, { type: 'sawtooth', cut: 4000, det: 6 });
+    }
+  } else {
+    // plucky arpeggio in sixteenths
+    const arp = [ch[0] + 12, ch[1] + 12, ch[2] + 12, ch[1] + 12];
+    for (let i = 0; i < 4; i++) syn(t + i * s16, arp[(b * 4 + i) % 4] + (i === 3 && b === 3 ? 12 : 0), s16 * .9, .045, { type: 'square', cut: 1800, fenv: 2.5, echo: .25 });
+  }
+}
+function scheduler() {
+  if (!musicOn) return;
+  while (nextBeatTime < actx.currentTime + .12) { scheduleBeat(nextBeatTime, beatCount); nextBeatTime += spb; beatCount++; }
+}
+function startMusic() { audioInit(); actx.resume(); spb = 60 / bpm; nextBeatTime = actx.currentTime + .15; beatCount = 0; musicOn = true; }
+const nowA = () => actx ? actx.currentTime - (actx.outputLatency || 0) : 0;
+
+function say(str) {
+  if (!document.getElementById('optVoice').checked || !window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(str); u.lang = 'it-IT'; u.rate = 1.25; u.pitch = 1.1;
+  speechSynthesis.speak(u);
+}
+
+// ---------- game ----------
+let mode = 'menu'; // menu | free | game | over
+let game = null, round = null, flashes = [];
+
+function pickPose(pool, avoid) { let p; do { p = pool[Math.floor(Math.random() * pool.length)]; } while (p === avoid && pool.length > 1); return p; }
+
+function startGame() {
+  const legs = document.getElementById('optLegs').checked;
+  const pool = POSES.filter(p => (legs || !p.legs) && (!body || available[p.id] !== false)).map(p => p.id);
+  bpm = START_BPM;
+  startMusic();
+  game = { pool, seq: [], score: 0, combo: 0, best: 0, maxOk: 0, rounds: 0, lives: 3, level: 1, wins: 0 };
+  for (let i = 0; i < 3; i++) game.seq.push(pickPose(pool, game.seq[i - 1]));
+  mode = 'game';
+  planRound();
+}
+
+const BPM_MOVE = 2;         // beats per move when you repeat
+const SHOW_BEATS = 1;       // beats per move while watching
+const CATCH = .6, ALMOST = .4;  // pose score to take a move at once / to save it at the end of its slot
+let glow = { until: 0, color: '#7dff6a' };
+
+function planRound() {
+  spb = 60 / bpm;
+  // drop from the next part of the sequence any move whose body parts left the frame (e.g. hips)
+  if (body) for (let i = 0; i < game.seq.length; i++)
+    if (available[game.seq[i]] === false) { const ok = game.pool.filter(id => available[id] !== false); if (ok.length) game.seq[i] = pickPose(ok, game.seq[i - 1]); }
+  // start on the next bar
+  let t = nextBeatTime, n = beatCount;
+  while (n % 4) { t += spb; n++; }
+  const N = game.seq.length, M = BPM_MOVE * spb;
+  const showStart = t + 4 * spb;
+  const goStart = showStart + Math.ceil(N * SHOW_BEATS / 4) * 4 * spb;
+  const playStart = goStart + 4 * spb;
+  round = { watch: t, showStart, goStart, playStart, M, SM: SHOW_BEATS * spb, end: playStart + N * M, N,
+    best: new Array(N).fill(0), grade: new Array(N).fill(null), spoken: -1, cue: -1, slotCue: -1, done: false,
+    warm: game.rounds < 2 };
+  game.rounds++;
+}
+
+const GRADES = { perfect: { label: 'PERFETTO!', color: '#7dff6a', pts: 100 }, good: { label: 'BENE', color: '#ffd23f', pts: 50 }, miss: { label: 'MANCATO', color: '#ff4f6a', pts: 0 } };
+const WIN_EARLY = .2, WIN_LATE = .5;   // slack for reaction and camera latency (s)
+
+function gradeMove(i, k) {
+  const r = round; r.grade[i] = k;
+  console.log(`mossa ${i + 1} ${game.seq[i]}: ${k} (miglior somiglianza ${Math.round(r.best[i] * 100)}%)`);
+  if (k === 'miss') { game.combo = 0; blip(40, .2); }
+  else {
+    game.combo++; game.best = Math.max(game.best, game.combo);
+    game.score += GRADES[k].pts * (1 + Math.floor(game.combo / 5));
+    blip(k === 'perfect' ? 76 : 69);
+    glow = { until: performance.now() + 450, color: GRADES[k].color };
+  }
+  flashes.push({ text: GRADES[k].label, color: GRADES[k].color, t0: performance.now() });
+}
+
+function updateGame() {
+  const t = nowA(), r = round;
+  // voice: name each move while showing it
+  const showIdx = Math.floor((t + .12 - r.showStart) / r.SM);
+  if (showIdx >= 0 && showIdx < r.N && showIdx > r.spoken) { r.spoken = showIdx; say(POSE[game.seq[showIdx]].say); }
+  const cueIdx = Math.floor((t - r.goStart) / spb);
+  if (cueIdx >= 0 && cueIdx < 4 && cueIdx > r.cue) { r.cue = cueIdx; if (cueIdx === 0) say('tocca a te'); }
+  // a bell at the start of every slot of the repeat phase
+  const slot = Math.floor((t - r.playStart) / r.M);
+  if (slot >= 0 && slot < r.N && slot > r.slotCue) { r.slotCue = slot; blip(84, .1); }
+  // judging: a move is taken as soon as it is recognised inside its slot
+  for (let i = 0; i < r.N; i++) {
+    if (r.grade[i]) continue;
+    const s0 = r.playStart + i * r.M, s1 = s0 + r.M;
+    if (t >= s0 - WIN_EARLY && t <= s1 + WIN_LATE) {
+      const s = scores[game.seq[i]] || 0;
+      r.best[i] = Math.max(r.best[i], s);
+      if (s >= CATCH) { gradeMove(i, t <= s0 + spb + WIN_LATE ? 'perfect' : 'good'); continue; }
+    }
+    if (t > s1 + WIN_LATE) gradeMove(i, r.best[i] >= ALMOST ? 'good' : 'miss');
+  }
+  // round end
+  if (!r.done && r.grade.every(Boolean)) {
+    r.done = true;
+    const misses = r.grade.filter(k => k === 'miss').length;
+    if (misses === 0) {
+      game.score += 200 * r.N; game.wins++; game.level++; game.maxOk = r.N;
+      flashes.push({ text: 'SEQUENZA OK! +' + 200 * r.N, color: '#3ff0ff', t0: performance.now() + 400, big: true });
+      bpm = Math.min(MAX_BPM, bpm + BPM_STEP);
+      game.seq.push(pickPose(game.pool, game.seq[game.seq.length - 1]));
+    } else {
+      game.lives--;
+      flashes.push({ text: game.lives > 0 ? 'RIPROVA!' : 'GAME OVER', color: '#ff4f6a', t0: performance.now() + 400, big: true });
+    }
+    r.nextAt = Math.max(t, r.end) + 2 * spb;
+  }
+  if (r.done && t >= r.nextAt) {
+    if (game.lives <= 0) { mode = 'over'; game.overAt = performance.now(); say('game over'); }
+    else planRound();
+  }
+}
+
+function drawGame() {
+  const t = nowA(), r = round, beatF = ((t - r.watch) / spb), pulse = Math.pow(1 - (beatF - Math.floor(beatF)), 3);
+  const warmup = r.warm;
+  // HUD
+  text('PUNTI ' + game.score, 24, 36, 30, '#fff', 'left');
+  text('❤'.repeat(Math.max(0, game.lives)), 24, 76, 28, '#ff4f6a', 'left');
+  text(`LIVELLO ${game.level}  ·  ${bpm} BPM` + (game.combo >= 3 ? `  ·  COMBO ${game.combo}` : ''), 24, 112, 18, '#ffd23f', 'left');
+  // beat light
+  g.fillStyle = `rgba(255,63,164,${.15 + .5 * pulse})`; g.beginPath(); g.arc(W / 2, H - 28, 10 + 8 * pulse, 0, Math.PI * 2); g.fill();
+
+  const size = Math.min(H * .42, 320);
+  if (t < r.showStart) {
+    const k = Math.max(1, 4 - Math.floor((t - r.watch) / spb));
+    text('GUARDA!', W / 2, H * .3, 72, '#3ff0ff');
+    if (t >= r.watch) text(String(k), W / 2, H * .5, 120 + 40 * pulse, '#fff');
+    text(`Sequenza di ${r.N} mosse`, W / 2, H * .66, 26, '#ffd23f');
+  } else if (t < r.goStart) {
+    const i = Math.floor((t - r.showStart) / r.SM);
+    if (i < r.N) {
+      const p = POSE[game.seq[i]], f = (t - r.showStart) / r.SM - i;
+      g.fillStyle = 'rgba(10,4,20,.6)'; g.fillRect(0, 0, W, H);
+      drawFigure(p.fig, W / 2, H * .5, size * (1 + .15 * Math.pow(1 - f, 3)), p.color);
+      text(p.name, W / 2, H * .5 + size * .62, 52, p.color);
+      text(p.hint, W / 2, H * .5 + size * .62 + 46, 24, '#fff', 'center', .9);
+      text(`${i + 1} / ${r.N}`, W / 2, H * .1, 26, '#fff');
+    } else text('MEMORIZZA…', W / 2, H * .4, 56, '#fff', 'center', .8);
+  } else if (t < r.playStart) {
+    const k = 4 - Math.floor((t - r.goStart) / spb);
+    text('TOCCA A TE!', W / 2, H * .25, 72, '#ffd23f');
+    text(String(k), W / 2, H * .45, 120 + 40 * pulse, '#fff');
+    text('Fai ogni mossa quando il suo riquadro si accende', W / 2, H * .6, 24, '#fff', 'center', .85);
+    text(warmup ? (game.rounds === 1 ? 'Riscaldamento: le mosse si vedono' : 'Ultimo giro con gli aiuti!') : 'A memoria! Niente aiuti', W / 2, H * .66, 22, '#3ff0ff', 'center', .85);
+  }
+  // slots + timing bar during the repeat phase
+  if (t >= r.goStart) {
+    const n = r.N, sw = Math.min(120, (W - 80) / n), y = H - 120;
+    const cur = Math.floor((t - r.playStart) / r.M);
+    for (let i = 0; i < n; i++) {
+      const x = W / 2 + (i - (n - 1) / 2) * sw, gr = r.grade[i];
+      const active = !gr && i === cur;
+      const big = active ? 1.18 : 1;
+      g.fillStyle = gr ? GRADES[gr].color + '55' : active ? 'rgba(255,255,255,.35)' : 'rgba(10,4,20,.6)';
+      g.strokeStyle = gr ? GRADES[gr].color : active ? '#fff' : 'rgba(255,255,255,.3)';
+      g.lineWidth = active ? 5 : 2;
+      g.beginPath(); g.roundRect(x - sw * .44 * big, y - sw * .5 * big, sw * .88 * big, sw * big, 12); g.fill(); g.stroke();
+      if (gr) { drawFigure(POSE[game.seq[i]].fig, x, y, sw * .8, GRADES[gr].color);
+        if (gr === 'miss') text(Math.round(r.best[i] * 100) + '%', x, y + sw * .62, 20, '#ff4f6a'); }
+      else if (warmup) drawFigure(POSE[game.seq[i]].fig, x, y, sw * .8 * big, POSE[game.seq[i]].color, active ? .9 : .45);
+      else text('?', x, y, sw * .5 * big, '#fff', 'center', active ? 1 : .5);
+    }
+    // timing bar of the current move: green = perfect, yellow = still good
+    if (cur >= 0 && cur < n && !r.grade[cur]) {
+      const f = clamp((t - (r.playStart + cur * r.M)) / r.M);
+      const bw = Math.min(520, W * .6), bx = W / 2 - bw / 2, by = H * .14, bh = 26;
+      text(`ADESSO! MOSSA ${cur + 1} / ${n}`, W / 2, by - 30, 40, '#fff');
+      g.fillStyle = 'rgba(10,4,20,.7)'; g.beginPath(); g.roundRect(bx - 4, by - 4, bw + 8, bh + 8, 10); g.fill();
+      const split = 1 / BPM_MOVE + WIN_LATE / r.M;
+      g.fillStyle = '#7dff6a'; g.fillRect(bx, by, bw * split, bh);
+      g.fillStyle = '#ffd23f'; g.fillRect(bx + bw * split, by, bw * (1 - split), bh);
+      g.fillStyle = 'rgba(10,4,20,.75)'; g.fillRect(bx, by, bw * f, bh);   // time already gone
+      g.fillStyle = '#fff'; g.fillRect(bx + bw * f - 3, by - 6, 6, bh + 12);
+    }
+  }
+}
+
+function drawFlashes() {
+  const now = performance.now();
+  flashes = flashes.filter(f => now - f.t0 < 900);
+  for (const f of flashes) {
+    const a = (now - f.t0) / 900; if (a < 0) continue;
+    text(f.text, W / 2, H * (f.big ? .42 : .25) - a * 60, (f.big ? 70 : 54) * (1 + .3 * Math.pow(1 - a, 4)), f.color, 'center', 1 - a * a);
+  }
+}
+
+let held = { id: null, since: 0 };
+function drawFree() {
+  let best = null, bs = 0;
+  for (const p of POSES) if ((scores[p.id] || 0) > bs) { bs = scores[p.id]; best = p; }
+  const now = performance.now();
+  const id = bs > .6 ? best.id : null;
+  if (id !== held.id) held = { id, since: now };
+  if (!body) text('Non ti vedo: mettiti davanti alla camera', W / 2, H * .5, 34, '#ffd23f');
+  else if (held.id && now - held.since > 150) {
+    const p = POSE[held.id];
+    text(p.name, W / 2, 70, 60, p.color);
+    text(p.hint, W / 2, 118, 22, '#fff', 'center', .85);
+    drawFigure(p.fig, 110, H - 140, 200, p.color, .9);
+  } else text('Prova una posa!', W / 2, 70, 40, '#fff', 'center', .6);
+  text('Esc = menu', W / 2, H - 30, 18, '#fff', 'center', .5);
+}
+
+function drawOver() {
+  g.fillStyle = 'rgba(10,4,20,.7)'; g.fillRect(0, 0, W, H);
+  text('GAME OVER', W / 2, H * .3, 90, '#ff4f6a');
+  text('PUNTI ' + game.score, W / 2, H * .45, 56, '#ffd23f');
+  text(`Sequenza più lunga: ${game.maxOk}  ·  Combo migliore: ${game.best}`, W / 2, H * .56, 26);
+  text('Alza le BRACCIA SU per rigiocare, Esc per il menu', W / 2, H * .7, 24, '#3ff0ff', 'center', .6 + .4 * Math.sin(performance.now() / 200));
+  if (performance.now() - game.overAt > 2500 && (scores.up || 0) > .8) startGame();
+}
+
+function updatePanel() {
+  for (const p of POSES) { bars[p.id].style.width = ((scores[p.id] || 0) * 100).toFixed(0) + '%'; rows[p.id].classList.toggle('na', !!body && !available[p.id]); }
+}
+
+function frame(ms) {
+  detect();
+  drawCamera(ms / 1000);
+  if (mode === 'free') drawFree();
+  else if (mode === 'game') { updateGame(); if (mode === 'game') drawGame(); }
+  if (mode === 'over') drawOver();
+  drawFlashes();
+  updatePanel();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// ---------- UI ----------
+function toMenu() { mode = 'menu'; musicOn = false; menu.classList.remove('hidden'); if (window.speechSynthesis) speechSynthesis.cancel(); }
+btnFree.onclick = () => { audioInit(); actx.resume(); mode = 'free'; menu.classList.add('hidden'); };
+btnPlay.onclick = () => { menu.classList.add('hidden'); startGame(); };
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') toMenu();
+  if (e.key === 'd' || e.key === 'D') panel.classList.toggle('hidden');
+  if (e.key === 'z' || e.key === 'Z') fitAll = !fitAll;
+});
+</script>
+</body>
+</html>
