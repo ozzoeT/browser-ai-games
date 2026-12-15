@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Finger Guns (prototipo)</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #7fd3ff; color: #222; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  #game { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; cursor: none; }
+  video { display: none; }
+  #cam { position: fixed; right: 12px; bottom: 12px; width: 320px; height: 180px; border: 4px solid #222; border-radius: 14px; background: #333; box-shadow: 0 6px 0 rgba(0,0,0,.25); z-index: 2; }
+  .panel { position: fixed; background: rgba(255,250,235,.94); border: 3px solid #222; border-radius: 12px; padding: 10px 12px; box-shadow: 0 5px 0 rgba(0,0,0,.22); z-index: 3; }
+  #debug { left: 12px; top: 12px; width: 270px; font: 12px/1.45 ui-monospace, Menlo, Consolas, monospace; }
+  #debug .t { font: 800 14px system-ui; margin-bottom: 4px; }
+  .bar { position: relative; height: 9px; background: #ddd; border-radius: 5px; margin: 1px 0 5px; overflow: hidden; }
+  .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: #4caf50; }
+  .bar u { position: absolute; top: 0; bottom: 0; width: 2px; background: #e53935; }
+  .bar s { position: absolute; top: 0; bottom: 0; width: 2px; background: #1e88e5; }
+  #settings { right: 12px; top: 12px; width: 270px; font-size: 13px; }
+  #settings label { display: block; margin: 3px 0; }
+  #settings label span { float: right; font-weight: 700; }
+  #settings input[type=range] { width: 100%; }
+  #settings .row { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  #settings .hint { font-size: 11px; opacity: .65; margin-top: 6px; line-height: 1.35; }
+  button { font: inherit; font-weight: 800; border: 3px solid #222; border-radius: 10px; background: #ffd23f; padding: 6px 10px; cursor: pointer; box-shadow: 0 3px 0 #222; color: #222; }
+  button.alt { background: #7ee0ff; }
+  button:active { transform: translateY(2px); box-shadow: 0 1px 0 #222; }
+  .overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(20,40,70,.55); z-index: 10; }
+  .card { background: #fff8e6; border: 4px solid #222; border-radius: 22px; padding: 22px 28px; max-width: 680px; box-shadow: 0 10px 0 rgba(0,0,0,.3); }
+  .card h1 { margin: 0; font-size: 52px; font-weight: 900; letter-spacing: 1px; color: #ff5a36; -webkit-text-stroke: 2px #222; }
+  .card h2 { margin: 0 0 8px; font-size: 30px; font-weight: 900; color: #ff5a36; -webkit-text-stroke: 1px #222; }
+  .card .sub { margin: 0 0 14px; opacity: .8; }
+  .gest { display: grid; grid-template-columns: 54px 1fr; gap: 6px 12px; align-items: center; margin: 10px 0 14px; }
+  .gest .e { font-size: 38px; text-align: center; }
+  .gest b { font-size: 17px; }
+  .card .tip { font-size: 13px; opacity: .7; line-height: 1.45; margin-top: 12px; }
+  #status { min-height: 22px; font-weight: 700; color: #c2410c; margin: 8px 0; }
+  .res { font-size: 17px; line-height: 1.7; }
+  .res b { font-size: 22px; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<video id="video" playsinline muted></video>
+<canvas id="game"></canvas>
+<canvas id="cam" width="640" height="360"></canvas>
+
+<div id="debug" class="panel"></div>
+
+<div id="settings" class="panel">
+  <div style="font-weight:900;font-size:15px;margin-bottom:4px">Regolazioni</div>
+  <label>Area di mira <span id="vSpan"></span><input type="range" id="sSpan" min="0.25" max="0.9" step="0.01"></label>
+  <label>Fluidità mirino <span id="vSmooth"></span><input type="range" id="sSmooth" min="0.3" max="5" step="0.1"></label>
+  <label>Soglia grilletto <span id="vTrig"></span><input type="range" id="sTrig" min="0.2" max="0.9" step="0.01"></label>
+  <label>Recupero mira (ms) <span id="vRew"></span><input type="range" id="sRew" min="0" max="300" step="10"></label>
+  <label><input type="checkbox" id="cAssist"> Mira assistita</label>
+  <div class="row">
+    <button id="bRange">Poligono</button>
+    <button id="bTest" class="alt">Prova mira</button>
+  </div>
+  <div class="hint">Tasti: <b>D</b> pannelli, <b>1 2 3</b> armi, clic = spara col mouse.<br>
+  Soglia grilletto: guarda la barra "pollice" nel pannello a sinistra e mettila tra pollice su e pollice giù.</div>
+</div>
+
+<div id="start" class="overlay">
+  <div class="card">
+    <h1>FINGER GUNS</h1>
+    <p class="sub">Prototipo: la tua mano è l'arma. Prova i gesti e quanto è precisa la mira.</p>
+    <div class="gest">
+      <div class="e">👉</div><div><b>Pistola</b>: indice teso verso lo schermo, pollice in su, le altre dita chiuse.</div>
+      <div class="e">✌️</div><div><b>Mitra</b>: indice e medio tesi insieme, pollice in su. Tieni il pollice giù per la raffica.</div>
+      <div class="e">🤲</div><div><b>Fucile</b>: due mani vicine, una davanti all'altra come a imbracciarlo; la mano dietro fa la pistola.</div>
+      <div class="e">💥</div><div><b>Sparare</b>: abbassa il pollice di scatto sul dito indice, poi rialzalo.</div>
+    </div>
+    <div id="status">Carico il modello delle mani…</div>
+    <div>
+      <button id="bCam" disabled>Avvia la webcam</button>
+      <button id="bMouse" class="alt">Prova col mouse</button>
+    </div>
+    <div class="tip">Siediti a 50–80 cm dalla webcam, con luce davanti a te (non una finestra alle spalle).<br>
+      La mano deve stare dentro il riquadro giallo dell'anteprima in basso a destra.<br>
+      Il video viene elaborato solo sul tuo computer: nulla esce dal browser.</div>
+  </div>
+</div>
+
+<div id="results" class="overlay hidden">
+  <div class="card">
+    <h2>Risultato prova mira</h2>
+    <div class="res" id="resBody"></div>
+    <div style="margin-top:14px">
+      <button id="bAgain">Riprova</button>
+      <button id="bBack" class="alt">Torna al poligono</button>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+// ================= setup =================
+const cv = document.getElementById('game'), ctx = cv.getContext('2d');
+const camCv = document.getElementById('cam'), cctx = camCv.getContext('2d');
+const video = document.getElementById('video');
+const debugEl = document.getElementById('debug');
+const statusEl = document.getElementById('status');
+let W = 0, H = 0, S = 1, DPR = 1;
+
+const cfg = { span: 0.5, smooth: 1.2, trig: 0.45, rewind: 120, assist: true, rifleDist: 0.32, cy: 0.5 };
+try { Object.assign(cfg, JSON.parse(localStorage.getItem('fingerguns.cfg') || '{}')); } catch (e) {}
+const saveCfg = () => localStorage.setItem('fingerguns.cfg', JSON.stringify(cfg));
+
+function bindRange(id, vid, key, fmt) {
+  const el = document.getElementById(id), v = document.getElementById(vid);
+  el.value = cfg[key]; v.textContent = fmt(cfg[key]);
+  el.addEventListener('input', () => { cfg[key] = +el.value; v.textContent = fmt(cfg[key]); saveCfg(); });
+}
+bindRange('sSpan', 'vSpan', 'span', x => Math.round(x * 100) + '%');
+bindRange('sSmooth', 'vSmooth', 'smooth', x => x.toFixed(1));
+bindRange('sTrig', 'vTrig', 'trig', x => x.toFixed(2));
+bindRange('sRew', 'vRew', 'rewind', x => x);
+const cAssist = document.getElementById('cAssist');
+cAssist.checked = cfg.assist;
+cAssist.addEventListener('change', () => { cfg.assist = cAssist.checked; saveCfg(); });
+
+// ================= scene =================
+let hills = [], clouds = [], fenceY = 0;
+function rnd(a, b) { return a + Math.random() * (b - a); }
+function buildScene() {
+  fenceY = H * 0.8;
+  hills = [];
+  for (let layer = 0; layer < 2; layer++) {
+    const pts = [], n = 6;
+    for (let i = 0; i <= n; i++) pts.push({ x: (i / n) * W, y: H * (layer ? 0.66 : 0.58) + Math.sin(i * 1.7 + layer * 2) * H * 0.05 });
+    hills.push(pts);
+  }
+  clouds = [];
+  for (let i = 0; i < 5; i++) clouds.push({ x: rnd(0, W), y: rnd(H * 0.06, H * 0.35), s: rnd(0.7, 1.3), v: rnd(6, 16) });
+}
+function resize() {
+  DPR = Math.min(2, devicePixelRatio || 1);
+  W = innerWidth; H = innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR;
+  S = Math.min(W, H) / 800;
+  buildScene();
+}
+addEventListener('resize', resize);
+resize();
+
+// ================= One Euro filter =================
+class OneEuro {
+  constructor() { this.t = null; this.x = 0; this.dx = 0; }
+  static a(dt, c) { const tau = 1 / (2 * Math.PI * c); return 1 / (1 + tau / dt); }
+  reset() { this.t = null; }
+  f(x, t, minCut, beta = 4) {
+    if (this.t === null) { this.t = t; this.x = x; this.dx = 0; return x; }
+    const dt = Math.max(0.001, (t - this.t) / 1000); this.t = t;
+    const d = (x - this.x) / dt;
+    this.dx += OneEuro.a(dt, 1) * (d - this.dx);
+    const cut = minCut + beta * Math.abs(this.dx);
+    this.x += OneEuro.a(dt, cut) * (x - this.x);
+    return this.x;
+  }
+}
+const fx = new OneEuro(), fy = new OneEuro();
+
+// ================= hand analysis =================
+const sub = (a, b) => ({ x: b.x - a.x, y: b.y - a.y, z: (b.z || 0) - (a.z || 0) });
+const len = a => Math.hypot(a.x, a.y, a.z);
+const dist = (a, b) => len(sub(a, b));
+const ang = (a, b) => { const d = (a.x * b.x + a.y * b.y + a.z * b.z) / ((len(a) * len(b)) || 1); return Math.acos(Math.max(-1, Math.min(1, d))) * 180 / Math.PI; };
+// bend of a finger: angle at PIP + angle at DIP (0 = perfectly straight, ~160 = closed)
+const curl = (w, m, p, d, t) => ang(sub(w[m], w[p]), sub(w[p], w[d])) + ang(sub(w[p], w[d]), sub(w[d], w[t]));
+const STRAIGHT = 60, CURLED = 75;
+
+function analyze(lm, wl) {
+  const c = { i: curl(wl, 5, 6, 7, 8), m: curl(wl, 9, 10, 11, 12), r: curl(wl, 13, 14, 15, 16), p: curl(wl, 17, 18, 19, 20) };
+  const size = dist(wl[0], wl[9]) || 0.08;
+  // thumb: distance of the thumb tip from the side of the index finger, in hand sizes
+  const thumb = Math.min(dist(wl[4], wl[5]), dist(wl[4], wl[6])) / size;
+  const st = k => c[k] < STRAIGHT, cu = k => c[k] > CURLED;
+  let shape = null;
+  if (st('i') && cu('r') && cu('p')) {
+    if (st('m')) shape = 'mitra';
+    else if (cu('m')) shape = 'pistola';
+  }
+  const anchor = [0, 5, 9, 13].reduce((a, k) => ({ x: a.x + lm[k].x / 4, y: a.y + lm[k].y / 4 }), { x: 0, y: 0 });
+  return { lm, c, thumb, shape, anchor };
+}
+
+// ================= input state =================
+const WEAPONS = {
+  pistola: { name: 'PISTOLA', cool: 160, spread: 0, assist: 38, shake: 7, recoil: 26, text: 'BANG!', col: '#ff6b6b' },
+  mitra:   { name: 'MITRA',   cool: 85,  spread: 16, assist: 30, shake: 3, recoil: 12, text: 'RA-TA-TA!', col: '#4fa3ff' },
+  fucile:  { name: 'FUCILE',  cool: 600, spread: 0, assist: 60, shake: 16, recoil: 44, text: 'BOOM!', col: '#58c45a' },
+};
+let weapon = 'pistola', cand = null, candSince = 0, handsSeen = [], shooter = null;
+let trigDown = false, cocked = false, lastCandT = -1e9, lastShot = 0, lastHandT = -1e9;
+let cursor = { x: W / 2, y: H / 2 }, hist = [];
+let mouse = { x: W / 2, y: H / 2, down: false, t: -1e9 };
+let recoil = 0, shake = 0, switchFlash = 0;
+
+function setWeapon(w) {
+  if (w === weapon) return;
+  weapon = w; switchFlash = 1;
+  sfxSwitch(w);
+}
+
+function aimAt(t) {
+  for (let i = hist.length - 1; i >= 0; i--) if (hist[i].t <= t) return hist[i];
+  return hist[0] || cursor;
+}
+
+function processHands(res, t) {
+  const L = res.landmarks || [], WL = res.worldLandmarks || [];
+  handsSeen = L.map((lm, i) => analyze(lm, WL[i] || lm));
+  let c = null; shooter = null;
+  if (handsSeen.length >= 2) {
+    const a = handsSeen[0].lm[0], b = handsSeen[1].lm[0];
+    const d = Math.hypot(a.x - b.x, a.y - b.y);
+    const sh = handsSeen.find(h => h.shape);
+    if (d < cfg.rifleDist && sh) { c = 'fucile'; shooter = sh; }
+  }
+  if (!c) { const sh = handsSeen.find(h => h.shape); if (sh) { c = sh.shape; shooter = sh; } }
+  if (!shooter && handsSeen.length) shooter = handsSeen[0];
+
+  // weapon switch only after the gesture is held for a moment
+  if (c !== cand) { cand = c; candSince = t; }
+  if (cand && cand !== weapon && t - candSince > 280) setWeapon(cand);
+
+  if (!shooter) { fx.reset(); fy.reset(); trigDown = false; return; }
+  lastHandT = t;
+  const ax = 1 - shooter.anchor.x, ay = shooter.anchor.y; // mirrored
+  const nx = (ax - 0.5) / cfg.span + 0.5, ny = (ay - cfg.cy) / cfg.span + 0.5;
+  const sx = Math.max(0, Math.min(1, fx.f(nx, t, cfg.smooth))) * W;
+  const sy = Math.max(0, Math.min(1, fy.f(ny, t, cfg.smooth))) * H;
+  cursor = { x: sx, y: sy };
+  hist.push({ t, x: sx, y: sy });
+  while (hist.length && hist[0].t < t - 600) hist.shift();
+
+  // trigger with hysteresis: the thumb must be raised (cocked) before dropping it fires
+  if (cand) lastCandT = t;
+  const armed = t - lastCandT < 200; // tolerate a gesture flicker of a few frames
+  if (!armed) { trigDown = false; cocked = false; }
+  else if (shooter.thumb > cfg.trig + 0.12) { trigDown = false; cocked = true; }
+  else if (shooter.thumb < cfg.trig && cocked && !trigDown) {
+    trigDown = true; cocked = false;
+    const p = aimAt(t - cfg.rewind);
+    fire(p.x, p.y, t);
+  }
+}
+
+// mouse fallback
+cv.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.t = performance.now(); });
+cv.addEventListener('mousedown', e => { mouse.down = true; mouse.x = e.clientX; mouse.y = e.clientY; fire(mouse.x, mouse.y, performance.now()); });
+addEventListener('mouseup', () => { mouse.down = false; });
+addEventListener('keydown', e => {
+  if (e.key === '1') setWeapon('pistola');
+  if (e.key === '2') setWeapon('mitra');
+  if (e.key === '3') setWeapon('fucile');
+  if (e.key === 'd' || e.key === 'D') {
+    for (const el of [debugEl, document.getElementById('settings'), camCv]) el.classList.toggle('hidden');
+  }
+});
+const handActive = () => performance.now() - lastHandT < 400;
+
+// ================= game =================
+let mode = 'idle', targets = [], parts = [], texts = [], flashes = [], spawnT = 0;
+let score = 0, shots = 0, hits = 0;
+let test = null;
+
+function startRange() {
+  mode = 'range'; targets = []; score = 0; shots = 0; hits = 0; spawnT = 0;
+  document.getElementById('results').classList.add('hidden');
+}
+function startTest() {
+  mode = 'test'; targets = [];
+  test = { n: 0, total: 10, errs: [], times: [], hits: 0 };
+  document.getElementById('results').classList.add('hidden');
+  nextTestTarget();
+}
+function nextTestTarget() {
+  const r = 30 * S;
+  targets = [{ type: 'test', x: rnd(W * 0.15, W * 0.85), y: rnd(H * 0.15, H * 0.75), r, born: performance.now(), pop: 0 }];
+}
+function endTest() {
+  mode = 'done';
+  const e = test.errs.slice().sort((a, b) => a - b);
+  const avg = e.reduce((a, b) => a + b, 0) / e.length;
+  const med = e[Math.floor(e.length / 2)];
+  const tAvg = test.times.reduce((a, b) => a + b, 0) / test.times.length;
+  const pct = x => (x / Math.hypot(W, H) * 100).toFixed(1);
+  let verdict = avg < 30 * S ? 'Ottima: abbastanza precisa anche per bersagli piccoli.'
+    : avg < 60 * S ? 'Buona: perfetta per uno sparatutto cartoon con bersagli medi e un po\' di mira assistita.'
+    : 'Ballerina: prova ad allargare l\'area di mira, ad aumentare la fluidità o a migliorare la luce.';
+  document.getElementById('resBody').innerHTML =
+    `Colpiti: <b>${test.hits}/${test.total}</b> (bersaglio di ${Math.round(60 * S)} px, mira assistita spenta)<br>` +
+    `Errore medio dal centro: <b>${Math.round(avg)} px</b> (${pct(avg)}% della diagonale)<br>` +
+    `Errore mediano: <b>${Math.round(med)} px</b><br>` +
+    `Tempo medio per bersaglio: <b>${(tAvg / 1000).toFixed(2)} s</b><br>` +
+    `<div style="margin-top:8px">${verdict}</div>`;
+  document.getElementById('results').classList.remove('hidden');
+}
+document.getElementById('bRange').onclick = startRange;
+document.getElementById('bTest').onclick = startTest;
+document.getElementById('bAgain').onclick = startTest;
+document.getElementById('bBack').onclick = startRange;
+
+function spawnTarget() {
+  if (Math.random() < 0.55) {
+    const r = rnd(26, 42) * S;
+    targets.push({ type: 'balloon', x: rnd(W * 0.08, W * 0.92), y: H + r * 2, r, vy: -rnd(45, 85) * S, ph: rnd(0, 6), col: ['#ff5a5a', '#ffd23f', '#4fa3ff', '#b26bff', '#3fd17a', '#ff8ad8'][Math.floor(rnd(0, 6))], pop: 0 });
+  } else {
+    const r = rnd(28, 46) * S;
+    targets.push({ type: 'board', x: rnd(W * 0.08, W * 0.92), baseY: fenceY, y: fenceY + r * 2, r, age: 0, stay: rnd(2.2, 3.4), pop: 0, spin: 0 });
+  }
+}
+
+function fire(x, y, t) {
+  if (mode === 'done' || mode === 'idle') return;
+  const W8 = WEAPONS[weapon];
+  if (t - lastShot < W8.cool) return;
+  lastShot = t; shots++;
+  recoil = 1; shake = Math.max(shake, W8.shake);
+  sfxBang(weapon);
+
+  // shot points
+  const pts = [];
+  if (weapon === 'fucile') {
+    pts.push({ x, y });
+    for (let i = 0; i < 7; i++) { const a = rnd(0, Math.PI * 2), d = rnd(10, 48) * S; pts.push({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d }); }
+  } else {
+    const sp = W8.spread * S;
+    pts.push({ x: x + rnd(-sp, sp), y: y + rnd(-sp, sp) });
+  }
+  flashes.push({ x: pts[0].x, y: pts[0].y, life: 1, big: weapon === 'fucile' });
+  for (const p of pts) for (let i = 0; i < 3; i++) parts.push({ x: p.x, y: p.y, vx: rnd(-90, 90) * S, vy: rnd(-90, 30) * S, life: rnd(0.2, 0.4), col: '#fff3b0', sz: rnd(2, 4) * S });
+  if (weapon !== 'mitra' || Math.random() < 0.25) comic(W8.text, x + rnd(-30, 30) * S, y - 50 * S, W8.col, weapon === 'fucile' ? 44 : 32);
+
+  if (mode === 'test') {
+    const tg = targets[0];
+    const err = Math.hypot(x - tg.x, y - tg.y);
+    test.errs.push(err); test.times.push(t - tg.born);
+    const hit = err <= tg.r;
+    if (hit) { test.hits++; burst(tg.x, tg.y, '#ff5a5a', 18); comic('CENTRO!', tg.x, tg.y - 40 * S, '#ffd23f', 34); sfxPop(); }
+    else comic('MANCATO', tg.x, tg.y - 40 * S, '#9aa', 26);
+    test.n++;
+    if (test.n >= test.total) endTest(); else nextTestTarget();
+    return;
+  }
+
+  // range: find hit targets
+  const hitSet = new Set();
+  pts.forEach((p, i) => {
+    let best = null, bd = 1e9;
+    for (const tg of targets) {
+      if (tg.pop) continue;
+      const d = Math.hypot(p.x - tg.x, p.y - tg.y);
+      const margin = cfg.assist && (i === 0 || weapon === 'fucile') ? W8.assist * S : 0;
+      if (d < tg.r + margin && d < bd) { bd = d; best = tg; }
+    }
+    if (best) hitSet.add(best);
+  });
+  if (hitSet.size) hits++;
+  for (const tg of hitSet) {
+    tg.pop = 1;
+    const pts2 = Math.round(10 + (50 - tg.r / S) * 2) * (tg.type === 'board' ? 2 : 1);
+    score += pts2;
+    if (tg.type === 'balloon') { burst(tg.x, tg.y, tg.col, 22); comic('POP!', tg.x, tg.y - tg.r - 10 * S, tg.col, 30); }
+    else { burst(tg.x, tg.y, '#c8874a', 16); comic('+' + pts2, tg.x, tg.y - tg.r - 10 * S, '#ffd23f', 30); }
+    sfxPop();
+  }
+}
+
+function burst(x, y, col, n) {
+  for (let i = 0; i < n; i++) {
+    const a = rnd(0, Math.PI * 2), v = rnd(120, 420) * S;
+    parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120 * S, life: rnd(0.5, 1), col: Math.random() < 0.3 ? '#fff' : col, sz: rnd(4, 9) * S, g: 1 });
+  }
+}
+function comic(txt, x, y, col, size) { texts.push({ txt, x, y, col, size: size * S, life: 1, rot: rnd(-0.25, 0.25) }); }
+
+function update(dt, t) {
+  // cursor: hand if present, otherwise mouse
+  if (!handActive()) {
+    cursor = { x: mouse.x, y: mouse.y };
+    hist.push({ t, x: mouse.x, y: mouse.y });
+    while (hist.length && hist[0].t < t - 600) hist.shift();
+    if (mouse.down && weapon === 'mitra') fire(mouse.x, mouse.y, t);
+  } else if (trigDown && weapon === 'mitra' && t - lastCandT < 200) {
+    fire(cursor.x, cursor.y, t);
+  }
+
+  for (const c of clouds) { c.x += c.v * S * dt; if (c.x > W + 200 * S) c.x = -200 * S; }
+
+  if (mode === 'range') {
+    spawnT -= dt;
+    if (spawnT <= 0 && targets.filter(t => !t.pop).length < 6) { spawnTarget(); spawnT = rnd(0.6, 1.2); }
+  }
+  for (const tg of targets) {
+    if (tg.pop) { tg.pop += dt * 4; continue; }
+    if (tg.type === 'balloon') { tg.y += tg.vy * dt; tg.ph += dt * 2; tg.x += Math.sin(tg.ph) * 20 * S * dt; }
+    if (tg.type === 'board') {
+      tg.age += dt;
+      const up = tg.baseY - 76 * S - tg.r * 1.3, down = tg.baseY + tg.r * 2;
+      const k = tg.age < 0.25 ? tg.age / 0.25 : tg.age > tg.stay ? 1 - (tg.age - tg.stay) / 0.25 : 1;
+      const e = 1 - Math.pow(1 - Math.max(0, Math.min(1, k)), 3);
+      tg.y = down + (up - down) * e;
+    }
+  }
+  targets = targets.filter(tg => !(tg.pop > 1.6 && tg.type !== 'test') && !(tg.type === 'balloon' && tg.y < -tg.r * 3) && !(tg.type === 'board' && tg.age > tg.stay + 0.3));
+
+  for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; if (p.g) p.vy += 700 * S * dt; p.life -= dt; }
+  parts = parts.filter(p => p.life > 0);
+  for (const tx of texts) { tx.life -= dt * 1.3; tx.y -= 30 * S * dt; }
+  texts = texts.filter(x => x.life > 0);
+  for (const f of flashes) f.life -= dt * 9;
+  flashes = flashes.filter(f => f.life > 0);
+  recoil = Math.max(0, recoil - dt * 7);
+  shake = Math.max(0, shake - dt * 60);
+  switchFlash = Math.max(0, switchFlash - dt * 2);
+}
+
+// ================= drawing =================
+const INK = '#222';
+function outlinedCircles(list, fill) {
+  ctx.fillStyle = INK;
+  for (const [x, y, r] of list) { ctx.beginPath(); ctx.arc(x, y, r + 4 * S, 0, 7); ctx.fill(); }
+  ctx.fillStyle = fill;
+  for (const [x, y, r] of list) { ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); }
+}
+function drawBackground(t) {
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#5fc4ff'); g.addColorStop(0.7, '#c9f0ff');
+  ctx.fillStyle = g; ctx.fillRect(-50, -50, W + 100, H + 100);
+  // sun
+  const sx = W * 0.86, sy = H * 0.17, sr = 52 * S;
+  ctx.save(); ctx.translate(sx, sy); ctx.rotate(t / 6000);
+  ctx.fillStyle = '#ffe36b';
+  for (let i = 0; i < 12; i++) { ctx.rotate(Math.PI / 6); ctx.beginPath(); ctx.moveTo(sr * 1.15, -8 * S); ctx.lineTo(sr * 1.6, 0); ctx.lineTo(sr * 1.15, 8 * S); ctx.fill(); }
+  ctx.restore();
+  ctx.lineWidth = 4 * S; ctx.strokeStyle = INK; ctx.fillStyle = '#ffd23f';
+  ctx.beginPath(); ctx.arc(sx, sy, sr, 0, 7); ctx.fill(); ctx.stroke();
+  // clouds
+  for (const c of clouds) {
+    const r = 34 * S * c.s;
+    outlinedCircles([[c.x, c.y, r], [c.x + r, c.y - r * 0.5, r * 1.1], [c.x + r * 2, c.y, r * 0.95], [c.x + r, c.y + r * 0.25, r]], '#fff');
+  }
+  // hills
+  ['#8fd86a', '#64c04e'].forEach((col, i) => {
+    const pts = hills[i];
+    ctx.beginPath(); ctx.moveTo(-10, H);
+    ctx.lineTo(pts[0].x - 10, pts[0].y);
+    for (let k = 0; k < pts.length - 1; k++) {
+      const mx = (pts[k].x + pts[k + 1].x) / 2, my = (pts[k].y + pts[k + 1].y) / 2;
+      ctx.quadraticCurveTo(pts[k].x, pts[k].y, mx, my);
+    }
+    ctx.lineTo(W + 10, pts[pts.length - 1].y); ctx.lineTo(W + 10, H); ctx.closePath();
+    ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 4 * S; ctx.stroke();
+  });
+}
+function drawFence() {
+  ctx.fillStyle = '#4caf3f'; ctx.fillRect(-50, fenceY + 30 * S, W + 100, H);
+  ctx.lineWidth = 4 * S; ctx.strokeStyle = INK;
+  const pw = 46 * S, ph = 70 * S;
+  ctx.fillStyle = '#d99a5b';
+  ctx.fillRect(-10, fenceY - ph * 0.55, W + 20, 14 * S); ctx.strokeRect(-10, fenceY - ph * 0.55, W + 20, 14 * S);
+  for (let x = -pw / 2; x < W + pw; x += pw + 6 * S) {
+    ctx.beginPath();
+    ctx.moveTo(x, fenceY + 40 * S); ctx.lineTo(x, fenceY - ph + 10 * S); ctx.lineTo(x + pw / 2, fenceY - ph - 6 * S); ctx.lineTo(x + pw, fenceY - ph + 10 * S); ctx.lineTo(x + pw, fenceY + 40 * S); ctx.closePath();
+    ctx.fillStyle = '#e8ad6b'; ctx.fill(); ctx.stroke();
+  }
+}
+function drawBullseye(x, y, r) {
+  const rings = ['#fff', '#ff4b4b', '#fff', '#ff4b4b'];
+  ctx.lineWidth = 4 * S; ctx.strokeStyle = INK;
+  rings.forEach((c, i) => { ctx.beginPath(); ctx.arc(x, y, r * (1 - i * 0.24), 0, 7); ctx.fillStyle = c; ctx.fill(); if (!i) ctx.stroke(); });
+  ctx.lineWidth = 2 * S; ctx.beginPath(); ctx.arc(x, y, r * 0.28, 0, 7); ctx.stroke();
+}
+function drawTarget(tg, t) {
+  const a = tg.pop ? Math.max(0, 1 - tg.pop) : 1;
+  if (a <= 0) return;
+  ctx.save(); ctx.globalAlpha = a;
+  if (tg.type === 'balloon') {
+    const sc = tg.pop ? 1 + tg.pop * 0.6 : 1;
+    ctx.lineWidth = 2.5 * S; ctx.strokeStyle = INK;
+    ctx.beginPath(); ctx.moveTo(tg.x, tg.y + tg.r * 1.15);
+    for (let k = 1; k <= 6; k++) ctx.lineTo(tg.x + Math.sin(tg.ph + k) * 5 * S, tg.y + tg.r * 1.15 + k * 12 * S);
+    ctx.stroke();
+    ctx.translate(tg.x, tg.y); ctx.scale(sc, sc);
+    ctx.fillStyle = tg.col; ctx.lineWidth = 4 * S;
+    ctx.beginPath(); ctx.ellipse(0, 0, tg.r * 0.9, tg.r * 1.1, 0, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-6 * S, tg.r * 1.1); ctx.lineTo(6 * S, tg.r * 1.1); ctx.lineTo(0, tg.r * 1.1 - 6 * S); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.75)';
+    ctx.beginPath(); ctx.ellipse(-tg.r * 0.35, -tg.r * 0.45, tg.r * 0.18, tg.r * 0.3, -0.5, 0, 7); ctx.fill();
+  } else if (tg.type === 'board') {
+    ctx.translate(tg.x, tg.y);
+    if (tg.pop) ctx.rotate(tg.pop * 1.5);
+    ctx.fillStyle = '#a8703f'; ctx.lineWidth = 4 * S; ctx.strokeStyle = INK;
+    ctx.fillRect(-7 * S, 0, 14 * S, tg.r * 3); ctx.strokeRect(-7 * S, 0, 14 * S, tg.r * 3);
+    drawBullseye(0, 0, tg.r);
+  } else if (tg.type === 'test') {
+    const p = 1 + Math.sin(t / 180) * 0.04;
+    drawBullseye(tg.x, tg.y, tg.r * p);
+    ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(tg.x, tg.y, 3 * S, 0, 7); ctx.fill();
+  }
+  ctx.restore();
+}
+function star(x, y, r1, r2, n, rot) {
+  ctx.beginPath();
+  for (let i = 0; i < n * 2; i++) { const r = i % 2 ? r2 : r1, a = rot + i * Math.PI / n; ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
+  ctx.closePath();
+}
+function drawGun() {
+  const W8 = WEAPONS[weapon];
+  const px = W * 0.5 + (cursor.x - W * 0.5) * 0.35, py = H + 30 * S;
+  const angl = Math.atan2(cursor.y - py, cursor.x - px);
+  const back = -recoil * W8.recoil * S;
+  ctx.save(); ctx.translate(px, py); ctx.rotate(angl); ctx.translate(back, 0);
+  ctx.lineWidth = 5 * S; ctx.strokeStyle = INK; ctx.lineJoin = 'round';
+  const rr = (x, y, w, h, r, col) => { ctx.beginPath(); ctx.roundRect(x * S, y * S, w * S, h * S, r * S); ctx.fillStyle = col; ctx.fill(); ctx.stroke(); };
+  let tip = 0;
+  if (weapon === 'pistola') {
+    rr(40, 18, 46, 30, 8, '#7a4b2a');
+    rr(30, -24, 160, 44, 14, W8.col);
+    rr(180, -16, 34, 28, 8, '#ffd23f');
+    rr(60, -34, 60, 12, 5, '#fff');
+    tip = 220;
+  } else if (weapon === 'mitra') {
+    rr(70, 18, 30, 70, 6, '#333');
+    rr(20, -26, 220, 48, 14, W8.col);
+    rr(230, -12, 60, 20, 6, '#ffd23f');
+    for (let i = 0; i < 4; i++) rr(240 + i * 12, -16, 6, 28, 2, '#2b6fbf');
+    rr(30, 18, 36, 44, 8, '#7a4b2a');
+    tip = 295;
+  } else {
+    rr(-10, -20, 90, 44, 16, '#8a5a32');
+    rr(70, -30, 230, 26, 10, W8.col);
+    rr(70, -2, 230, 26, 10, '#3fa042');
+    rr(150, 18, 80, 24, 10, '#c8874a');
+    rr(290, -34, 22, 62, 8, '#ffd23f');
+    tip = 316;
+  }
+  for (const f of flashes) {
+    if (f.life <= 0) continue;
+    const r = (f.big ? 60 : 38) * S * (0.6 + f.life * 0.6);
+    ctx.fillStyle = '#ff9a2a'; star(tip * S + r * 0.6, 0, r, r * 0.45, 8, f.life * 3); ctx.fill(); ctx.lineWidth = 3 * S; ctx.stroke();
+    ctx.fillStyle = '#fff36b'; star(tip * S + r * 0.6, 0, r * 0.6, r * 0.28, 8, f.life * 3); ctx.fill();
+  }
+  ctx.restore();
+}
+function drawCrosshair() {
+  const { x, y } = cursor;
+  const live = handActive() ? !!cand : true;
+  const col = live ? '#fff' : 'rgba(255,255,255,.5)';
+  ctx.save(); ctx.translate(x, y);
+  const pass = (w, c) => {
+    ctx.lineWidth = w; ctx.strokeStyle = c;
+    if (weapon === 'pistola') {
+      ctx.beginPath(); ctx.arc(0, 0, 20 * S, 0, 7); ctx.stroke();
+      for (let i = 0; i < 4; i++) { ctx.rotate(Math.PI / 2); ctx.beginPath(); ctx.moveTo(12 * S, 0); ctx.lineTo(30 * S, 0); ctx.stroke(); }
+    } else if (weapon === 'mitra') {
+      ctx.beginPath(); ctx.arc(0, 0, 14 * S + WEAPONS.mitra.spread * S * (trigDown || mouse.down ? 1 : 0.4), 0, 7); ctx.stroke();
+      for (let i = 0; i < 3; i++) { ctx.rotate(Math.PI * 2 / 3); ctx.beginPath(); ctx.moveTo(22 * S, 0); ctx.lineTo(34 * S, 0); ctx.stroke(); }
+    } else {
+      ctx.setLineDash([10 * S, 8 * S]); ctx.beginPath(); ctx.arc(0, 0, 48 * S, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+      ctx.beginPath(); ctx.arc(0, 0, 6 * S, 0, 7); ctx.stroke();
+    }
+  };
+  pass(7 * S, INK); pass(3 * S, col);
+  ctx.fillStyle = trigDown ? '#ff4b4b' : col; ctx.beginPath(); ctx.arc(0, 0, 3.5 * S, 0, 7); ctx.fill();
+  ctx.restore();
+}
+function drawText(txt, x, y, size, fill, rot = 0, align = 'center') {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+  ctx.font = `900 ${size}px system-ui, sans-serif`; ctx.textAlign = align; ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(4, size * 0.18); ctx.strokeStyle = INK; ctx.strokeText(txt, 0, 0);
+  ctx.fillStyle = fill; ctx.fillText(txt, 0, 0);
+  ctx.restore();
+}
+function drawHUD(t) {
+  const W8 = WEAPONS[weapon];
+  const sc = 1 + switchFlash * 0.5;
+  drawText(W8.name, W / 2, 46 * S, 40 * S * sc, W8.col, 0);
+  if (mode === 'range') drawText('PUNTI ' + score + '   COLPI ' + hits + '/' + shots, W / 2, 92 * S, 22 * S, '#fff');
+  if (mode === 'test' && test) drawText('PROVA MIRA ' + (test.n + 1) + '/' + test.total + '  (spara al centro)', W / 2, 92 * S, 22 * S, '#fff');
+  if (handActive() && !cand) drawText('mano vista: fai il gesto di un\'arma', W / 2, H * 0.5 + 120 * S, 22 * S, '#ffe36b');
+  if (!handActive() && camOn) drawText('nessuna mano: mettila nel riquadro giallo', W / 2, H * 0.5 + 120 * S, 22 * S, '#ffe36b');
+}
+
+// ================= cam preview =================
+const CONN = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+function drawCam() {
+  const cw = camCv.width, ch = camCv.height;
+  cctx.save();
+  cctx.fillStyle = '#333'; cctx.fillRect(0, 0, cw, ch);
+  if (camOn && video.readyState >= 2) { cctx.translate(cw, 0); cctx.scale(-1, 1); cctx.drawImage(video, 0, 0, cw, ch); cctx.setTransform(1, 0, 0, 1, 0, 0); }
+  // aiming box (mirrored image coordinates)
+  cctx.strokeStyle = '#ffd23f'; cctx.lineWidth = 4; cctx.setLineDash([12, 8]);
+  cctx.strokeRect((0.5 - cfg.span / 2) * cw, (cfg.cy - cfg.span / 2) * ch, cfg.span * cw, cfg.span * ch);
+  cctx.setLineDash([]);
+  for (const h of handsSeen) {
+    const me = h === shooter;
+    cctx.strokeStyle = me ? '#ffd23f' : '#fff'; cctx.lineWidth = me ? 5 : 3;
+    for (const [a, b] of CONN) { cctx.beginPath(); cctx.moveTo((1 - h.lm[a].x) * cw, h.lm[a].y * ch); cctx.lineTo((1 - h.lm[b].x) * cw, h.lm[b].y * ch); cctx.stroke(); }
+    cctx.fillStyle = me ? '#ff5a36' : '#7ee0ff';
+    for (const p of h.lm) { cctx.beginPath(); cctx.arc((1 - p.x) * cw, p.y * ch, 4, 0, 7); cctx.fill(); }
+    cctx.fillStyle = '#ff2d55'; cctx.beginPath(); cctx.arc((1 - h.lm[4].x) * cw, h.lm[4].y * ch, 8, 0, 7); cctx.fill();
+  }
+  if (!camOn) { cctx.fillStyle = '#fff'; cctx.font = '700 26px system-ui'; cctx.textAlign = 'center'; cctx.fillText('webcam spenta', cw / 2, ch / 2); }
+  cctx.restore();
+}
+
+// ================= debug panel =================
+let detFps = 0, detMs = 0, detCount = 0, fpsT = 0, dbgT = 0;
+function bar(v, max, mark, mark2) {
+  const p = Math.max(0, Math.min(1, v / max)) * 100;
+  return `<div class="bar"><i style="width:${p}%"></i>${mark != null ? `<u style="left:${mark / max * 100}%"></u>` : ''}${mark2 != null ? `<s style="left:${mark2 / max * 100}%"></s>` : ''}</div>`;
+}
+function updateDebug(t) {
+  if (t - dbgT < 100 || debugEl.classList.contains('hidden')) return;
+  dbgT = t;
+  let h = `<div class="t">Tracciamento</div>`;
+  h += `modello: ${landmarker ? landmarker.__delegate : 'mouse'} · ${detFps} fps · ${detMs.toFixed(1)} ms<br>`;
+  h += `mani: ${handsSeen.length} · gesto: <b>${cand || '—'}</b> · arma: <b>${weapon}</b><br>`;
+  h += `grilletto: <b style="color:${trigDown ? '#e53935' : '#2e7d32'}">${trigDown ? 'GIÙ (sparo)' : cocked ? 'armato' : 'alza il pollice'}</b><br>`;
+  if (shooter) {
+    const c = shooter.c;
+    h += `<div style="margin-top:6px">piega dita (0 = tesa, rosso = soglia tesa, blu = soglia chiusa)</div>`;
+    for (const [k, n] of [['i', 'indice'], ['m', 'medio'], ['r', 'anulare'], ['p', 'mignolo']])
+      h += `${n.padEnd(8, ' ')} ${String(Math.round(c[k])).padStart(3, ' ')}°${bar(c[k], 200, STRAIGHT, CURLED)}`;
+    h += `pollice ${shooter.thumb.toFixed(2)} (rosso = sparo)${bar(shooter.thumb, 1.4, cfg.trig, cfg.trig + 0.12)}`;
+  }
+  debugEl.innerHTML = h;
+}
+
+// ================= audio =================
+let ac = null, noiseBuf = null;
+function initAudio() {
+  if (ac) return;
+  try {
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    const n = ac.sampleRate * 0.6; noiseBuf = ac.createBuffer(1, n, ac.sampleRate);
+    const d = noiseBuf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+  } catch (e) { ac = null; }
+}
+function noise(t, dur, f0, f1, vol, type = 'lowpass') {
+  const src = ac.createBufferSource(); src.buffer = noiseBuf;
+  const fl = ac.createBiquadFilter(); fl.type = type; fl.frequency.setValueAtTime(f0, t); fl.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  const g = ac.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  src.connect(fl).connect(g).connect(ac.destination); src.start(t); src.stop(t + dur);
+}
+function tone(t, dur, f0, f1, vol, type = 'sine') {
+  const o = ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  const g = ac.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur);
+}
+function sfxBang(w) {
+  if (!ac) return; const t = ac.currentTime;
+  if (w === 'pistola') { noise(t, 0.22, 2600, 200, 0.5); tone(t, 0.18, 220, 60, 0.5); }
+  else if (w === 'mitra') { noise(t, 0.08, 3200, 400, 0.3); tone(t, 0.07, 260, 90, 0.3); }
+  else { noise(t, 0.5, 1500, 120, 0.75); tone(t, 0.4, 140, 40, 0.7); }
+}
+function sfxPop() { if (!ac) return; const t = ac.currentTime; tone(t, 0.12, 500, 1400, 0.25, 'triangle'); noise(t, 0.06, 6000, 2000, 0.2, 'highpass'); }
+function sfxSwitch(w) {
+  if (!ac) return; const t = ac.currentTime;
+  noise(t, 0.05, 5000, 1500, 0.3, 'bandpass');
+  if (w === 'fucile') noise(t + 0.12, 0.07, 3000, 800, 0.35, 'bandpass');
+  tone(t, 0.1, w === 'mitra' ? 900 : w === 'fucile' ? 500 : 700, 1200, 0.15, 'square');
+}
+
+// ================= model + camera =================
+let landmarker = null, camOn = false, lastVT = -1;
+async function loadModel() {
+  try {
+    const { HandLandmarker, FilesetResolver } = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+    const files = await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+    const make = delegate => HandLandmarker.createFromOptions(files, {
+      baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', delegate },
+      runningMode: 'VIDEO', numHands: 2,
+      minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5 });
+    try { landmarker = await make('GPU'); landmarker.__delegate = 'GPU'; }
+    catch (e) { console.warn('GPU non disponibile, uso la CPU', e); landmarker = await make('CPU'); landmarker.__delegate = 'CPU'; }
+    statusEl.textContent = 'Modello pronto.';
+    document.getElementById('bCam').disabled = false;
+  } catch (e) {
+    console.error(e);
+    statusEl.textContent = 'Non riesco a caricare il modello: ' + e.message + ' (puoi provare col mouse)';
+  }
+}
+loadModel();
+
+async function startCam() {
+  initAudio();
+  statusEl.textContent = 'Accendo la webcam…';
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' }, audio: false });
+    video.srcObject = stream;
+    await video.play();
+    camOn = true;
+    document.getElementById('start').classList.add('hidden');
+    startRange();
+  } catch (e) {
+    console.error(e);
+    statusEl.textContent = 'Errore webcam: ' + (e.name === 'NotAllowedError' ? 'permesso negato.' : e.message);
+  }
+}
+document.getElementById('bCam').onclick = startCam;
+document.getElementById('bMouse').onclick = () => { initAudio(); document.getElementById('start').classList.add('hidden'); startRange(); };
+
+function detect() {
+  if (!landmarker || !camOn || video.readyState < 2 || video.currentTime === lastVT) return;
+  lastVT = video.currentTime;
+  const t0 = performance.now();
+  const res = landmarker.detectForVideo(video, t0);
+  detMs = performance.now() - t0; detCount++;
+  processHands(res, t0);
+}
+
+// ================= loop =================
+let lastT = performance.now();
+function frame(t) {
+  const dt = Math.min(0.05, (t - lastT) / 1000); lastT = t;
+  detect();
+  if (t - fpsT > 1000) { detFps = detCount; detCount = 0; fpsT = t; }
+  update(dt, t);
+
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const sx = shake ? rnd(-shake, shake) * S : 0, sy = shake ? rnd(-shake, shake) * S : 0;
+  ctx.translate(sx, sy);
+  drawBackground(t);
+  for (const tg of targets) if (tg.type === 'board') drawTarget(tg, t);
+  drawFence();
+  for (const tg of targets) if (tg.type !== 'board') drawTarget(tg, t);
+  for (const p of parts) { ctx.globalAlpha = Math.min(1, p.life * 2); ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(p.x, p.y, p.sz, 0, 7); ctx.fill(); }
+  ctx.globalAlpha = 1;
+  for (const tx of texts) { ctx.globalAlpha = Math.min(1, tx.life * 2); drawText(tx.txt, tx.x, tx.y, tx.size * (1 + (1 - tx.life) * 0.3), tx.col, tx.rot); }
+  ctx.globalAlpha = 1;
+  drawGun();
+  drawCrosshair();
+  drawHUD(t);
+  drawCam();
+  updateDebug(t);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
