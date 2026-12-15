@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="it">
+<html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Aurea · L'isola dei giganti</title>
-<meta name="description" content="Cavalca tre dinosauri e un Quetzalcoatlus in un'isola 3D da esplorare liberamente. Segui i branchi e pesca nella laguna.">
+<title>Aurea · Island of Giants</title>
+<meta name="description" content="Explore a 3D island on three dinosaurs and a flying Quetzalcoatlus. Follow roaming herds and catch fish in the lagoon.">
 <style>
 *{box-sizing:border-box;touch-action:none;user-select:none}
 body{margin:0;overflow:hidden;background:#102932;color:ivory;font:15px system-ui}
@@ -52,16 +52,16 @@ body.touch #move{left:auto;transform:none;right:15px;min-width:0}
 </style>
 <canvas id="world"></canvas><div id="shade"></div>
 <section id="menu">
- <small>Atlante perduto &nbsp; / &nbsp; 01</small><h1>AUREA</h1><h2>L’isola dei giganti</h2>
- <p>Fai mangiare le quattro cavalcature per vedere l’aurora. I puntini verdi indicano il cibo. Cerca le uova dorate oltre le grotte e pesca nella laguna: potresti trovare compagnia.</p>
- <button id="start" disabled>Si apre la valle…</button>
- <p id="controls">WASD / frecce · movimento &nbsp; Esc · pausa<br>1–4 · cavalcatura &nbsp; Spazio · mossa<br>Volo: Q cabra · E picchia · W accelera · S frena<br>Trascina per guardarti intorno.</p>
+ <small>Lost Atlas &nbsp; / &nbsp; 01</small><h1>AUREA</h1><h2>Island of Giants</h2>
+ <p>Feed all four mounts to see the aurora. Green dots mark food. Look for golden eggs beyond the caves and fish in the lagoon. You might make a friend.</p>
+ <button id="start" disabled>Loading the valley…</button>
+ <p id="controls">WASD / arrows · Move &nbsp; Esc · Pause<br>1–4 · Switch mounts &nbsp; Space · Special move<br>Flight: Q climb · E dive · W speed up · S slow down<br>Drag to look around.</p>
 </section>
 <section id="hud" hidden>
  <div id="quest" class="panel"><b id="count"></b><div id="diet"></div><div id="clue"></div></div>
  <canvas id="radar" width="300" height="300"></canvas>
- <button id="pause" aria-label="Pausa">Ⅱ</button><div id="message"></div>
- <div id="stick"><i></i></div><div id="climb"><button id="up">↑ Cabra</button><button id="down">↓ Picchia</button></div>
+ <button id="pause" aria-label="Pause">Ⅱ</button><div id="message"></div>
+ <div id="stick"><i></i></div><div id="climb"><button id="up">↑ Climb</button><button id="down">↓ Dive</button></div>
  <button id="move"></button><div id="deck"></div><button id="dive" hidden></button>
 </section>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
@@ -70,9 +70,9 @@ body.touch #move{left:auto;transform:none;right:15px;min-width:0}
 const $=id=>document.getElementById(id), touch=navigator.maxTouchPoints>0;
 if(touch){
  document.body.classList.add('touch');
- $('controls').textContent='Leva a sinistra per muoverti. Tocca un nome per cambiare animale. Trascina il paesaggio per guardarti intorno.';
+ $('controls').textContent='Use the stick on the left to move. Tap a name to switch mounts. Drag to look around.';
 }
-if(!window.THREE) $('start').textContent='Controlla la connessione e ricarica';
+if(!window.THREE) $('start').textContent='Check your connection and reload';
 const T=THREE, V=(...args)=>new T.Vector3(...args), C=c=>new T.Color(c);
 const {sin,cos,PI,hypot,exp,max,min,abs}=Math, tau=2*PI, clamp=T.MathUtils.clamp;
 let seed=724;
@@ -153,10 +153,10 @@ const sky=mesh(scene,new T.SphereGeometry(850,40,24),new T.ShaderMaterial({
 }));
 sky.castShadow=false;sky.renderOrder=2;
 const mounts=[
- {name:'T. rex',move:'Ruggito',color:0xffae45,speed:14,cd:4},
- {name:'Triceratops',move:'Carica',color:0x56ffe2,speed:12,cd:3},
- {name:'Raptor',move:'Balzo',color:0xff7791,speed:22,cd:2},
- {name:'Quetzalcoatlus',move:'Corrente ascensionale',color:0xc6a0ff,speed:29,cd:3}
+ {name:'T. rex',move:'Roar',color:0xffae45,speed:14,cd:4},
+ {name:'Triceratops',move:'Charge',color:0x56ffe2,speed:12,cd:3},
+ {name:'Raptor',move:'Leap',color:0xff7791,speed:22,cd:2},
+ {name:'Quetzalcoatlus',move:'Updraft',color:0xc6a0ff,speed:29,cd:3}
 ];
 function height(x,z){
  const r=hypot(x,z),v=hypot(x-88,z+169),lake=hypot(x+64,(z-75)*1.35);
@@ -856,7 +856,7 @@ function buildTrails(){
  }
 }
 buildTrails();
-const young=[],names=['Sole','Menta','Corallo'];
+const young=[],names=['Sunny','Mint','Coral'];
 function hatch(rock){
  const i=young.length,rig=wildlife[0].root.clone(),tint=[0xffca4e,0x62ffe2,0xff7993][i];
  const [body,...legs]=rig.children;
@@ -883,7 +883,7 @@ function follow(dt){
   if(!p.chirped){
    p.chirped=true;
    tone(680,1240,.17,.08);tone(960,720,.24,.07,'sine',.16);
-   say('Il guscio si apre… '+names[i]+' ti seguirà!',2);
+   say(names[i]+' just hatched and will follow you!',2);
   }
   const growth=clamp((age-1)*2,0,1);
   rig.scale.setScalar(.44*growth);light.material.opacity=max(0,1-(age-1)*.52);
@@ -993,8 +993,8 @@ function dive(){
  yaw=Math.atan2(player.x-lagoon.x,player.z-lagoon.z);
  beasts.forEach(b=>b.root.visible=false);
  for(const btn of $('deck').children)btn.classList.remove('selected');
- $('climb').hidden=false;$('up').textContent='↑ Sali';$('down').textContent='↓ Scendi';
- say('Talassa · Il canto delle conchiglie',3);
+ $('climb').hidden=false;$('up').textContent='↑ Swim up';$('down').textContent='↓ Swim down';
+ say('Talassa · Song of the Seashells',3);
  tone(220,110,2,.18);
 }
 $('dive').onclick=dive;
@@ -1008,10 +1008,10 @@ function sing(){
  shell.active=true;
  tone(shell.hz,shell.hz,2.7,.17,'sine',.2);
  const count=song.filter(a=>a.active).length;
- if(count<3)say('La laguna risponde · '+count+'/3');
+ if(count<3)say('The lagoon sings back · '+count+'/3');
  else{
   chorus=clock;
-  say('Talassa ha ritrovato la sua famiglia',4);
+  say('Talassa found her family!',4);
   [293.66,369.99,440,587.33,739.99,880,1174.66].forEach((f,i)=>tone(f,f,3,.16,'sine',i*.32));
  }
 }
@@ -1108,8 +1108,8 @@ function updateRexes(){
    const angle=Math.atan2(player.x-rex.x,player.z-rex.z)-yaw-orbit;
    const pan=-sin(angle),gain=.13/(1+d*.018);
    for(let k=0;k<4;k++)tone(153+k*5,39+k*3,1.65,gain,'sawtooth',k*.045,pan);
-   const direction=abs(pan)>.45?(pan>0?'a destra':'a sinistra'):cos(angle)>0?'davanti':'alle tue spalle';
-   say('Un T. rex risponde '+direction,2);
+   const direction=abs(pan)>.45?(pan>0?'to your right':'to your left'):cos(angle)>0?'up ahead':'behind you';
+   say('A T. rex roars back '+direction,2);
   }
   if(!rex.root.visible)continue;
   rex.root.rotation.y=Math.atan2(rex.x-player.x,rex.z-player.z);
@@ -1118,11 +1118,11 @@ function updateRexes(){
   rex.head.rotation.x=.07*sin(clock)+call*.42;
   rex.jaw.rotation.x=-.07-call*.66;
   if(!rex.found&&playing&&d<11&&abs(player.y-rex.root.position.y)<6){
-   rex.found=true;say('Incontro con un T. rex · '+wildRexes.filter(r=>r.found).length+'/4');
+   rex.found=true;say('Wild T. rex spotted · '+wildRexes.filter(r=>r.found).length+'/4');
   }
  }
 }
-const diet=[0,1,0,2],foodNames=['Cosciotte','Erba','Pesci'],food=[];
+const diet=[0,1,0,2],foodNames=['Drumsticks','Grass','Fish'],food=[];
 function meal(type,x,z){
  const y=ground(x,z),model=group(scene,x,y,z);
  if(type===0){
@@ -1175,15 +1175,15 @@ function feed(){
   const firstCatch=kind===3&&!unlocked;
   if(firstCatch){
    unlocked=true;
-   say('Qualcosa nuota sotto di te…',3);
+   say('Something is swimming below you…',3);
    tone(110,330,2,.1);
   }
   tone(440,660,.16,.09);tone(660,990,.21,.07,'sine',.1);
   if(!finished&&mounts.every(a=>a.meals>0)){
    finished=true;
-   say('Guarda il cielo: è arrivata l’aurora!',4);
+   say('Look up! The aurora is here!',4);
    [261.63,329.63,392,523.25,784].forEach((f,i)=>tone(f,f,2,.16,'sine',i*.15));
-  }else if(!firstCatch&&(!finished||clock>until))say('Boccone! Mossa pronta',1.1);
+  }else if(!firstCatch&&(!finished||clock>until))say('Yum! Special move ready',1.1);
  }
 }
 const keys=new Set();
@@ -1204,7 +1204,7 @@ function tone(hz,end,duration,gain,type='sine',delay=0,pan=0){
 function say(text,t=2.3){$('message').textContent=text;until=clock+t}
 function select(i){
  if(i===kind&&started)return;
- if(kind===2&&i!==2&&tunnel(player.x,player.z)){say('Esci dalla grotta per cambiare');return}
+ if(kind===2&&i!==2&&tunnel(player.x,player.z)){say('Leave the cave to switch mounts');return}
  kind=i;action=-9;vy=glide=bank=returning=0;bite=-5;leap=null;landed=-5;
  player.y=i===3?max(player.y,flightFloor(player.x,player.z)+10):footing(player.x,player.z);
  speed=i===3?max(16,speed):clamp(speed,-6,mounts[i].speed);
@@ -1212,10 +1212,10 @@ function select(i){
   b.root.visible=i===j;$('deck').children[j].classList.toggle('selected',i===j);
  });
  $('climb').hidden=i!==3;
- $('up').textContent='↑ Cabra';$('down').textContent='↓ Picchia';
+ $('up').textContent='↑ Climb';$('down').textContent='↓ Dive';
  if(started){
   burst(mounts[i].color);tone(196,392,.55,.1);
-  say(i===3?(touch?'Leva avanti: accelera · Indietro: frena':'Q cabra · E picchia · W/S regola velocità'):mounts[i].name+' · '+mounts[i].move);
+  say(i===3?(touch?'Push forward to speed up · Pull back to slow down':'Q to climb · E to dive · W/S for speed'):mounts[i].name+' · '+mounts[i].move);
  }
 }
 select(0);
@@ -1235,7 +1235,7 @@ function landOn(rock){
  speed=0;landed=clock;mounts[2].ready=clock;
  if(rock.nest&&!rock.found){
   hatch(rock);
-  rock.found=true;say('Nido scoperto · '+ledges.filter(a=>a.found).length+'/3');
+  rock.found=true;say('Nest found · '+ledges.filter(a=>a.found).length+'/3');
   [392,523,784].forEach((f,i)=>tone(f,f,1.1,.11,'sine',i*.14));
  }
 }
@@ -1243,7 +1243,7 @@ function special(){
  if(kind===4){if(playing)sing();return}
  const m=mounts[kind];
  if(!playing||clock<m.ready||kind===2&&player.y>footing(player.x,player.z)+.15)return;
- if(kind===2&&tunnel(player.x,player.z)){say('Balza appena fuori dalla grotta');return}
+ if(kind===2&&tunnel(player.x,player.z)){say('Leap just outside the cave');return}
  action=clock;m.ready=clock+m.cd;burst(m.color);
  if(kind===0){
   for(let i=0;i<5;i++)tone(122+i*5,29+i*2,1.7,.062,'sawtooth',i*.033);
@@ -1267,7 +1267,7 @@ function resetInput(){
 function toggle(){
  if(!started&&window.AudioContext)sound=new AudioContext();
  playing=!playing;started=true;resetInput();
- $('menu').hidden=playing;$('hud').hidden=!playing;$('start').textContent='Riprendi il viaggio →';
+ $('menu').hidden=playing;$('hud').hidden=!playing;$('start').textContent='Resume your journey →';
  if(playing)sound?.resume();else sound?.suspend();
 }
 $('start').onclick=$('pause').onclick=toggle;$('move').onclick=special;
@@ -1488,30 +1488,30 @@ function hud(){
  const m=mounts[kind];
  const wait=max(0,(diving?sonar+1.65:m.ready)-clock);
  $('dive').hidden=!canDive();
- $('dive').textContent=(touch?'':'5 · ')+'Immergiti con Talassa';
+ $('dive').textContent=(touch?'':'5 · ')+'Dive with Talassa';
  if(diving){
-  $('count').textContent=`Talassa · ${Math.round(-player.y)} m di profondità`;
-  $('diet').textContent='Conchiglie · '+song.filter(a=>a.active).length+'/3 · '+(touch?'↑ ↓':'Q / E')+' quota';
+  $('count').textContent=`Talassa · Depth: ${Math.round(-player.y)} m`;
+  $('diet').textContent='Shells · '+song.filter(a=>a.active).length+'/3 · '+(touch?'↑ ↓':'Q / E')+' up/down';
   const close=song.find(a=>!a.active&&dist(a)<8);
-  $('clue').textContent=chorus>=0?'Scegli una cavalcatura per riemergere':!close?'Segui il banco di pesci':abs(player.y-close.y)<4?'Canta vicino alla perla!':player.y>close.y?'Scendi verso la perla':'Risali verso la perla';
+  $('clue').textContent=chorus>=0?'Switch mounts to surface':!close?'Follow the school of fish':abs(player.y-close.y)<4?'Sing near the pearl!':player.y>close.y?'Swim down to the pearl':'Swim up to the pearl';
  }else{
- $('count').textContent=`Nutriti ${mounts.filter(a=>a.meals>0).length}/4 · `+(kind===3?Math.round(player.y-ground(player.x,player.z))+' m ↑ · '+Math.round(speed)+' m/s':m.name);
- $('diet').textContent=`● ${foodNames[diet[kind]]}: ${m.meals} · `+(kind===3?'Sfiora l’acqua':'Passa sul cibo');
- let clue=['Ruggisci e ascolta la risposta','Carica tra le felci fitte','Cerca le grotte basse','Segui gli stormi in cerchio'][kind];
- if(kind===3&&updraft()>.1)clue='Aria calda · Lasciati sollevare';
- else if(kind===3&&!unlocked)clue='Pesca in laguna · Qualcosa ti aspetta';
- else if(kind===3&&unlocked)clue=canDive()?'Talassa ti aspetta':'Torna a pelo d’acqua nella laguna';
+ $('count').textContent=`Mounts fed: ${mounts.filter(a=>a.meals>0).length}/4 · `+(kind===3?Math.round(player.y-ground(player.x,player.z))+' m ↑ · '+Math.round(speed)+' m/s':m.name);
+ $('diet').textContent=`● ${foodNames[diet[kind]]}: ${m.meals} · `+(kind===3?'Skim the water':'Walk over food');
+ let clue=['Roar and listen for a reply','Charge through thick ferns','Look for low caves','Follow the circling flocks'][kind];
+ if(kind===3&&updraft()>.1)clue='Let the warm air lift you';
+ else if(kind===3&&!unlocked)clue='Catch a fish in the lagoon for a surprise';
+ else if(kind===3&&unlocked)clue=canDive()?'Talassa is waiting':'Skim the lagoon again';
  else if(leap)clue='';
- else if(jumpTarget())clue=(touch?'Tocca Balzo':'Spazio')+' · Salta sulla roccia';
- else if(kind===2&&caves.some(c=>abs(c.x-player.x)<7&&abs(c.z-player.z)<12))clue='Esci e balza verso le rocce';
- else if(kind===2&&ledges.some(a=>!a.nest&&dist(a)<a.r))clue='Punta verso il nido e balza';
- else if(kind===2&&ledges.some(a=>a.nest&&a.found&&dist(a)<a.r))clue='Nidi scoperti · '+ledges.filter(a=>a.found).length+'/3';
- else if(kind!==2&&kind!==3&&caves.some(c=>dist(c)<13))clue='Solo il raptor entra nella grotta';
- else if(kind!==1&&kind!==3&&brush.some(f=>!f.broken&&dist(f)<6))clue='Apri un varco con la carica del Triceratops';
+ else if(jumpTarget())clue=(touch?'Tap Leap':'Press Space')+' to jump onto the rock';
+ else if(kind===2&&caves.some(c=>abs(c.x-player.x)<7&&abs(c.z-player.z)<12))clue='Leave the cave and leap toward the rocks';
+ else if(kind===2&&ledges.some(a=>!a.nest&&dist(a)<a.r))clue='Face the nest and leap';
+ else if(kind===2&&ledges.some(a=>a.nest&&a.found&&dist(a)<a.r))clue='Nests found · '+ledges.filter(a=>a.found).length+'/3';
+ else if(kind!==2&&kind!==3&&caves.some(c=>dist(c)<13))clue='Only the raptor fits in the cave';
+ else if(kind!==1&&kind!==3&&brush.some(f=>!f.broken&&dist(f)<6))clue='Charge through the ferns on Triceratops';
  $('clue').textContent=clue;
  }
  $('move').style.setProperty('--fill',(1-wait/(diving?1.65:m.cd))*100+'%');
- $('move').textContent=(touch?'':'Spazio · ')+(diving?'Canto':m.move)+(wait?' '+wait.toFixed(1):'');
+ $('move').textContent=(touch?'':'Space · ')+(diving?'Sing':m.move)+(wait?' '+wait.toFixed(1):'');
  if(clock>until)$('message').textContent='';
  $('radar').hidden=diving;
  if(diving)return;
@@ -1542,7 +1542,7 @@ function frame(now){
  if(playing){if(kind!==4)feed();hud()}
  renderer.render(scene,camera);
 }
-$('start').textContent='Entra nella valle →';$('start').disabled=false;
+$('start').textContent='Enter the valley →';$('start').disabled=false;
 requestAnimationFrame(frame);
 </script>
 </html>

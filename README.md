@@ -8,7 +8,7 @@ A webcam dance game where you repeat poses from memory to the beat, a split-scre
 
 | Game | Genre | Players | Path |
 |---|---|---|---|
-| Aurea | Open-world 3D exploration: ride three dinosaurs, fly on Quetzalcoatlus and follow roaming herds. Keyboard or touch, Italian interface | 1 | [`aurea/`](aurea/) |
+| Aurea | Open-world 3D exploration: ride three dinosaurs, fly on Quetzalcoatlus and follow roaming herds. Keyboard or touch, English interface | 1 | [`aurea/`](aurea/) |
 | Pose Party | Webcam dance memory game: watch a sequence of poses (dab, disco, chicken, robot, airplane and more, 20 in all), then repeat it from memory to the beat while the music builds up and drops; the sequence grows and the tempo rises each round, body tracking runs in the browser | 1 | [`pose-party/`](pose-party/) |
 | Tilt Rally | Split-screen 3D party racing: every phone is a steering wheel (tilt to steer, gas, brake to drift, nitro; linked with WebRTC and a QR code), toy cars from Kenney's Car Kit, three floating circuits with boost pads and kickers, CPU rivals; keyboard for two players too | 1–4 | [`tilt-rally/`](tilt-rally/) |
 | Steel Raid | On-rails robot shooter: your phone is the blaster (point to aim, big button to shoot, point it at the floor to take cover and reload), three levels (factory, neon city in the rain, rooftop at sunset with a boss), breakable armour, explosive barrels, slow motion; mouse mode too | 1 | [`steel-raid/`](steel-raid/) |
