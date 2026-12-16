@@ -58,8 +58,10 @@
   <div class="row">
     <button id="bRange">Poligono</button>
     <button id="bTest" class="alt">Prova mira</button>
+    <button id="bCalib" class="alt">Calibra</button>
   </div>
-  <div class="hint">Tasti: <b>D</b> pannelli, <b>1 2 3</b> armi, clic = spara col mouse.<br>
+  <div class="hint">Tasti: <b>D</b> pannelli, <b>1 2 3</b> armi, <b>C</b> calibra, clic = spara col mouse.<br>
+  L'area di mira conta solo se non hai calibrato.<br>
   Soglia grilletto: guarda la barra "pollice" nel pannello a sinistra e mettila tra pollice su e pollice giù.</div>
 </div>
 
@@ -68,10 +70,10 @@
     <h1>FINGER GUNS</h1>
     <p class="sub">Prototipo: la tua mano è l'arma. Prova i gesti e quanto è precisa la mira.</p>
     <div class="gest">
-      <div class="e">👉</div><div><b>Pistola</b>: indice teso verso lo schermo, pollice in su, le altre dita chiuse.</div>
-      <div class="e">✌️</div><div><b>Mitra</b>: indice e medio tesi insieme, pollice in su. Tieni il pollice giù per la raffica.</div>
-      <div class="e">🤲</div><div><b>Fucile</b>: due mani vicine, una davanti all'altra come a imbracciarlo; la mano dietro fa la pistola.</div>
-      <div class="e">💥</div><div><b>Sparare</b>: abbassa il pollice di scatto sul dito indice, poi rialzalo.</div>
+      <div class="e">👉</div><div><b>Mira</b>: punta l'indice verso lo schermo, pollice in su, come una pistola. Per i bordi gira pure la mano.</div>
+      <div class="e">💥</div><div><b>Spara</b>: abbassa il pollice di scatto, poi rialzalo. Col mitra tienilo giù per la raffica.</div>
+      <div class="e">🖐️</div><div><b>Cambia arma</b>: apri la mano col palmo verso lo schermo per mezzo secondo: pistola → mitra → fucile.</div>
+      <div class="e">🎯</div><div><b>Calibrazione</b>: la prima volta spari a 9 bersagli, così il gioco impara come miri tu.</div>
     </div>
     <div id="status">Carico il modello delle mani…</div>
     <div>
@@ -79,7 +81,7 @@
       <button id="bMouse" class="alt">Prova col mouse</button>
     </div>
     <div class="tip">Siediti a 50–80 cm dalla webcam, con luce davanti a te (non una finestra alle spalle).<br>
-      La mano deve stare dentro il riquadro giallo dell'anteprima in basso a destra.<br>
+      Tieni la mano davanti a te all'altezza del petto, ben visibile nell'anteprima in basso a destra.<br>
       Il video viene elaborato solo sul tuo computer: nulla esce dal browser.</div>
   </div>
 </div>
@@ -104,7 +106,7 @@ const debugEl = document.getElementById('debug');
 const statusEl = document.getElementById('status');
 let W = 0, H = 0, S = 1, DPR = 1;
 
-const cfg = { span: 0.5, smooth: 1.2, trig: 0.45, rewind: 120, assist: true, rifleDist: 0.32, cy: 0.5 };
+const cfg = { span: 0.5, smooth: 1.2, trig: 0.45, rewind: 120, assist: true, cy: 0.5 };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem('fingerguns.cfg') || '{}')); } catch (e) {}
 const saveCfg = () => localStorage.setItem('fingerguns.cfg', JSON.stringify(cfg));
 
@@ -176,14 +178,12 @@ function analyze(lm, wl) {
   const size = dist(wl[0], wl[9]) || 0.08;
   // thumb: distance of the thumb tip from the side of the index finger, in hand sizes
   const thumb = Math.min(dist(wl[4], wl[5]), dist(wl[4], wl[6])) / size;
-  const st = k => c[k] < STRAIGHT, cu = k => c[k] > CURLED;
-  let shape = null;
-  if (st('i') && cu('r') && cu('p')) {
-    if (st('m')) shape = 'mitra';
-    else if (cu('m')) shape = 'pistola';
-  }
+  // open palm (all four fingers straight) = weapon switch, anything else = gun hand
+  const open = ['i', 'm', 'r', 'p'].every(k => c[k] < STRAIGHT);
   const anchor = [0, 5, 9, 13].reduce((a, k) => ({ x: a.x + lm[k].x / 4, y: a.y + lm[k].y / 4 }), { x: 0, y: 0 });
-  return { lm, c, thumb, shape, anchor };
+  // aim features (mirrored): where the hand is + where the hand/finger points (wrist -> index tip on screen)
+  const feat = [1 - anchor.x, anchor.y, -(lm[8].x - lm[0].x), lm[8].y - lm[0].y];
+  return { lm, c, thumb, open, anchor, feat };
 }
 
 // ================= input state =================
@@ -192,9 +192,11 @@ const WEAPONS = {
   mitra:   { name: 'MITRA',   cool: 85,  spread: 16, assist: 30, shake: 3, recoil: 12, text: 'RA-TA-TA!', col: '#4fa3ff' },
   fucile:  { name: 'FUCILE',  cool: 600, spread: 0, assist: 60, shake: 16, recoil: 44, text: 'BOOM!', col: '#58c45a' },
 };
-let weapon = 'pistola', cand = null, candSince = 0, handsSeen = [], shooter = null;
+const ORDER = ['pistola', 'mitra', 'fucile'];
+let weapon = 'pistola', cand = null, handsSeen = [], shooter = null;
+let openSince = -1, openUsed = false, lastOpenT = -1e9;
 let trigDown = false, cocked = false, lastCandT = -1e9, lastShot = 0, lastHandT = -1e9;
-let cursor = { x: W / 2, y: H / 2 }, hist = [];
+let cursor = { x: W / 2, y: H / 2 }, hist = [], featHist = [];
 let mouse = { x: W / 2, y: H / 2, down: false, t: -1e9 };
 let recoil = 0, shake = 0, switchFlash = 0;
 
@@ -208,44 +210,110 @@ function aimAt(t) {
   for (let i = hist.length - 1; i >= 0; i--) if (hist[i].t <= t) return hist[i];
   return hist[0] || cursor;
 }
+function featAround(t) { // mean aim features in a short window ending at t
+  const w = featHist.filter(h => h.t <= t && h.t > t - 150);
+  const src = w.length ? w : featHist.slice(-1);
+  if (!src.length) return null;
+  return src[0].f.map((_, k) => src.reduce((a, h) => a + h.f[k], 0) / src.length);
+}
+function mapAim(f) {
+  if (cfg.calib) {
+    const r = [1, ...f], dot = b => b.reduce((a, v, i) => a + v * r[i], 0);
+    return [dot(cfg.calib.bx), dot(cfg.calib.by)];
+  }
+  return [(f[0] - 0.5) / cfg.span + 0.5, (f[1] - cfg.cy) / cfg.span + 0.5];
+}
 
 function processHands(res, t) {
   const L = res.landmarks || [], WL = res.worldLandmarks || [];
   handsSeen = L.map((lm, i) => analyze(lm, WL[i] || lm));
-  let c = null; shooter = null;
-  if (handsSeen.length >= 2) {
-    const a = handsSeen[0].lm[0], b = handsSeen[1].lm[0];
-    const d = Math.hypot(a.x - b.x, a.y - b.y);
-    const sh = handsSeen.find(h => h.shape);
-    if (d < cfg.rifleDist && sh) { c = 'fucile'; shooter = sh; }
-  }
-  if (!c) { const sh = handsSeen.find(h => h.shape); if (sh) { c = sh.shape; shooter = sh; } }
-  if (!shooter && handsSeen.length) shooter = handsSeen[0];
-
-  // weapon switch only after the gesture is held for a moment
-  if (c !== cand) { cand = c; candSince = t; }
-  if (cand && cand !== weapon && t - candSince > 280) setWeapon(cand);
-
-  if (!shooter) { fx.reset(); fy.reset(); trigDown = false; return; }
+  shooter = handsSeen[0] || null;
+  if (!shooter) { fx.reset(); fy.reset(); trigDown = false; cocked = false; cand = null; openSince = -1; return; }
   lastHandT = t;
-  const ax = 1 - shooter.anchor.x, ay = shooter.anchor.y; // mirrored
-  const nx = (ax - 0.5) / cfg.span + 0.5, ny = (ay - cfg.cy) / cfg.span + 0.5;
-  const sx = Math.max(0, Math.min(1, fx.f(nx, t, cfg.smooth))) * W;
-  const sy = Math.max(0, Math.min(1, fy.f(ny, t, cfg.smooth))) * H;
-  cursor = { x: sx, y: sy };
-  hist.push({ t, x: sx, y: sy });
+
+  // open palm held for a moment = next weapon (once per opening)
+  if (shooter.open) {
+    lastOpenT = t;
+    if (openSince < 0) { openSince = t; openUsed = false; }
+    if (!openUsed && t - openSince > 450) { openUsed = true; setWeapon(ORDER[(ORDER.indexOf(weapon) + 1) % ORDER.length]); }
+  } else openSince = -1;
+  // after closing the hand wait a bit, so the fingers folding back don't fire a shot
+  cand = !shooter.open && t - lastOpenT > 250 ? 'mano-pistola' : null;
+
+  featHist.push({ t, f: shooter.feat });
+  while (featHist.length && featHist[0].t < t - 800) featHist.shift();
+  if (!shooter.open) { // keep the cursor still while the palm is open
+    const [nx, ny] = mapAim(shooter.feat);
+    const sx = Math.max(0, Math.min(1, fx.f(nx, t, cfg.smooth))) * W;
+    const sy = Math.max(0, Math.min(1, fy.f(ny, t, cfg.smooth))) * H;
+    cursor = { x: sx, y: sy };
+  }
+  hist.push({ t, x: cursor.x, y: cursor.y });
   while (hist.length && hist[0].t < t - 600) hist.shift();
 
   // trigger with hysteresis: the thumb must be raised (cocked) before dropping it fires
   if (cand) lastCandT = t;
-  const armed = t - lastCandT < 200; // tolerate a gesture flicker of a few frames
+  const armed = !!cand;
   if (!armed) { trigDown = false; cocked = false; }
   else if (shooter.thumb > cfg.trig + 0.12) { trigDown = false; cocked = true; }
   else if (shooter.thumb < cfg.trig && cocked && !trigDown) {
     trigDown = true; cocked = false;
+    if (mode === 'calib') { calibShot(t); return; }
     const p = aimAt(t - cfg.rewind);
     fire(p.x, p.y, t);
   }
+}
+
+// ================= calibration =================
+const CAL_PTS = [[0.5, 0.5], [0.12, 0.15], [0.5, 0.15], [0.88, 0.15], [0.88, 0.5], [0.88, 0.85], [0.5, 0.85], [0.12, 0.85], [0.12, 0.5]];
+let calib = null;
+function startCalib() {
+  if (!camOn) { comic('serve la webcam', W / 2, H / 2, '#ffe36b', 30); return; }
+  mode = 'calib'; targets = [];
+  calib = { i: 0, samples: [] };
+  document.getElementById('results').classList.add('hidden');
+}
+function calibShot(t) {
+  const f = featAround(t - cfg.rewind);
+  if (!f) return;
+  const [px, py] = CAL_PTS[calib.i];
+  calib.samples.push({ f, x: px, y: py });
+  burst(px * W, py * H, '#ffd23f', 16); sfxPop();
+  calib.i++;
+  if (calib.i < CAL_PTS.length) return;
+  const fit = fitCalib(calib.samples);
+  if (!fit) { comic('RIPROVA', W / 2, H / 2, '#ff5a5a', 50); startCalib(); return; }
+  cfg.calib = fit; saveCfg();
+  fx.reset(); fy.reset();
+  const err = Math.sqrt(calib.samples.reduce((a, sm) => {
+    const r = [1, ...sm.f], dx = fit.bx.reduce((q, v, i) => q + v * r[i], 0) - sm.x, dy = fit.by.reduce((q, v, i) => q + v * r[i], 0) - sm.y;
+    return a + (dx * W) ** 2 + (dy * H) ** 2;
+  }, 0) / calib.samples.length);
+  calib = null;
+  startRange();
+  comic('CALIBRATO!', W / 2, H * 0.4, '#ffd23f', 56);
+  comic('scarto ' + Math.round(err) + ' px', W / 2, H * 0.4 + 60 * S, '#fff', 26);
+}
+function gauss(A, b) {
+  const n = b.length, M = A.map((r, i) => [...r, b[i]]);
+  for (let c = 0; c < n; c++) {
+    let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+    if (Math.abs(M[p][c]) < 1e-12) return null;
+    [M[c], M[p]] = [M[p], M[c]];
+    for (let r = 0; r < n; r++) if (r !== c) { const k = M[r][c] / M[c][c]; for (let j = c; j <= n; j++) M[r][j] -= k * M[c][j]; }
+  }
+  return M.map((r, i) => r[n] / r[i]);
+}
+function fitCalib(samples) { // least squares (lightly regularised) from [1, features] to screen x / y
+  const X = samples.map(sm => [1, ...sm.f]), n = 5;
+  const solve = ys => {
+    const A = [...Array(n)].map(() => Array(n).fill(0)), b = Array(n).fill(0);
+    X.forEach((r, k) => { for (let i = 0; i < n; i++) { b[i] += r[i] * ys[k]; for (let j = 0; j < n; j++) A[i][j] += r[i] * r[j]; } });
+    for (let i = 1; i < n; i++) A[i][i] += 1e-4;
+    return gauss(A, b);
+  };
+  const bx = solve(samples.map(sm => sm.x)), by = solve(samples.map(sm => sm.y));
+  return bx && by && [...bx, ...by].every(Number.isFinite) ? { bx, by } : null;
 }
 
 // mouse fallback
@@ -256,6 +324,7 @@ addEventListener('keydown', e => {
   if (e.key === '1') setWeapon('pistola');
   if (e.key === '2') setWeapon('mitra');
   if (e.key === '3') setWeapon('fucile');
+  if (e.key === 'c' || e.key === 'C') startCalib();
   if (e.key === 'd' || e.key === 'D') {
     for (const el of [debugEl, document.getElementById('settings'), camCv]) el.classList.toggle('hidden');
   }
@@ -303,6 +372,7 @@ document.getElementById('bRange').onclick = startRange;
 document.getElementById('bTest').onclick = startTest;
 document.getElementById('bAgain').onclick = startTest;
 document.getElementById('bBack').onclick = startRange;
+document.getElementById('bCalib').onclick = startCalib;
 
 function spawnTarget() {
   if (Math.random() < 0.55) {
@@ -315,7 +385,7 @@ function spawnTarget() {
 }
 
 function fire(x, y, t) {
-  if (mode === 'done' || mode === 'idle') return;
+  if (mode === 'done' || mode === 'idle' || mode === 'calib') return;
   const W8 = WEAPONS[weapon];
   if (t - lastShot < W8.cool) return;
   lastShot = t; shots++;
@@ -548,6 +618,7 @@ function drawGun() {
   ctx.restore();
 }
 function drawCrosshair() {
+  if (mode === 'calib') return;
   const { x, y } = cursor;
   const live = handActive() ? !!cand : true;
   const col = live ? '#fff' : 'rgba(255,255,255,.5)';
@@ -582,8 +653,18 @@ function drawHUD(t) {
   drawText(W8.name, W / 2, 46 * S, 40 * S * sc, W8.col, 0);
   if (mode === 'range') drawText('PUNTI ' + score + '   COLPI ' + hits + '/' + shots, W / 2, 92 * S, 22 * S, '#fff');
   if (mode === 'test' && test) drawText('PROVA MIRA ' + (test.n + 1) + '/' + test.total + '  (spara al centro)', W / 2, 92 * S, 22 * S, '#fff');
-  if (handActive() && !cand) drawText('mano vista: fai il gesto di un\'arma', W / 2, H * 0.5 + 120 * S, 22 * S, '#ffe36b');
-  if (!handActive() && camOn) drawText('nessuna mano: mettila nel riquadro giallo', W / 2, H * 0.5 + 120 * S, 22 * S, '#ffe36b');
+  if (handActive() && shooter && shooter.open) {
+    const k = openSince > 0 && !openUsed ? Math.min(1, (performance.now() - openSince) / 450) : 1;
+    drawText(openUsed ? 'chiudi la mano per mirare' : 'cambio arma…', W / 2, H * 0.5 + 120 * S, 26 * S, '#ffe36b');
+    ctx.lineWidth = 8 * S; ctx.strokeStyle = '#ffd23f'; ctx.beginPath(); ctx.arc(cursor.x, cursor.y, 44 * S, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); ctx.stroke();
+  }
+  if (!handActive() && camOn) drawText('nessuna mano: mettila davanti alla webcam', W / 2, H * 0.5 + 120 * S, 22 * S, '#ffe36b');
+  if (mode === 'calib' && calib) {
+    const [px, py] = CAL_PTS[calib.i];
+    drawText('CALIBRAZIONE ' + (calib.i + 1) + '/' + CAL_PTS.length, W / 2, 92 * S, 24 * S, '#fff');
+    drawText('punta il dito sul bersaglio, come faresti per davvero, e spara', W / 2, 126 * S, 20 * S, '#ffe36b');
+    drawBullseye(px * W, py * H, 34 * S * (1 + Math.sin(t / 160) * 0.06));
+  }
 }
 
 // ================= cam preview =================
@@ -595,7 +676,7 @@ function drawCam() {
   if (camOn && video.readyState >= 2) { cctx.translate(cw, 0); cctx.scale(-1, 1); cctx.drawImage(video, 0, 0, cw, ch); cctx.setTransform(1, 0, 0, 1, 0, 0); }
   // aiming box (mirrored image coordinates)
   cctx.strokeStyle = '#ffd23f'; cctx.lineWidth = 4; cctx.setLineDash([12, 8]);
-  cctx.strokeRect((0.5 - cfg.span / 2) * cw, (cfg.cy - cfg.span / 2) * ch, cfg.span * cw, cfg.span * ch);
+  if (!cfg.calib) cctx.strokeRect((0.5 - cfg.span / 2) * cw, (cfg.cy - cfg.span / 2) * ch, cfg.span * cw, cfg.span * ch);
   cctx.setLineDash([]);
   for (const h of handsSeen) {
     const me = h === shooter;
@@ -620,11 +701,12 @@ function updateDebug(t) {
   dbgT = t;
   let h = `<div class="t">Tracciamento</div>`;
   h += `modello: ${landmarker ? landmarker.__delegate : 'mouse'} · ${detFps} fps · ${detMs.toFixed(1)} ms<br>`;
-  h += `mani: ${handsSeen.length} · gesto: <b>${cand || '—'}</b> · arma: <b>${weapon}</b><br>`;
+  h += `mano: ${handsSeen.length ? (shooter.open ? '<b>palmo aperto</b>' : '<b>pistola</b>') : '—'} · arma: <b>${weapon}</b><br>`;
+  h += `calibrazione: ${cfg.calib ? 'fatta' : '<b style="color:#e53935">da fare (tasto C)</b>'}<br>`;
   h += `grilletto: <b style="color:${trigDown ? '#e53935' : '#2e7d32'}">${trigDown ? 'GIÙ (sparo)' : cocked ? 'armato' : 'alza il pollice'}</b><br>`;
   if (shooter) {
     const c = shooter.c;
-    h += `<div style="margin-top:6px">piega dita (0 = tesa, rosso = soglia tesa, blu = soglia chiusa)</div>`;
+    h += `<div style="margin-top:6px">piega dita (0 = tesa; tutte sotto il rosso = palmo aperto)</div>`;
     for (const [k, n] of [['i', 'indice'], ['m', 'medio'], ['r', 'anulare'], ['p', 'mignolo']])
       h += `${n.padEnd(8, ' ')} ${String(Math.round(c[k])).padStart(3, ' ')}°${bar(c[k], 200, STRAIGHT, CURLED)}`;
     h += `pollice ${shooter.thumb.toFixed(2)} (rosso = sparo)${bar(shooter.thumb, 1.4, cfg.trig, cfg.trig + 0.12)}`;
@@ -675,7 +757,7 @@ async function loadModel() {
     const files = await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
     const make = delegate => HandLandmarker.createFromOptions(files, {
       baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', delegate },
-      runningMode: 'VIDEO', numHands: 2,
+      runningMode: 'VIDEO', numHands: 1,
       minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5 });
     try { landmarker = await make('GPU'); landmarker.__delegate = 'GPU'; }
     catch (e) { console.warn('GPU non disponibile, uso la CPU', e); landmarker = await make('CPU'); landmarker.__delegate = 'CPU'; }
@@ -697,7 +779,8 @@ async function startCam() {
     await video.play();
     camOn = true;
     document.getElementById('start').classList.add('hidden');
-    startRange();
+    camOn = true;
+    if (cfg.calib) startRange(); else startCalib();
   } catch (e) {
     console.error(e);
     statusEl.textContent = 'Errore webcam: ' + (e.name === 'NotAllowedError' ? 'permesso negato.' : e.message);
