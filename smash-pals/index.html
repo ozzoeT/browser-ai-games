@@ -106,7 +106,7 @@ button.b:disabled{opacity:.4;cursor:default}
   <h2 id="calibH">Raise your paddle hand!</h2>
   <div id="calibP">Step back until we see your shoulders, then raise the hand you want to play with above your head.</div>
   <div id="bar"><i></i></div>
-  <button class="b small alt" id="btnRight">I'm right-handed</button><button class="b small alt" id="btnLeft">I'm left-handed</button>
+  <button class="b small alt" id="btnRight">I'm right-handed</button><button class="b small alt" id="btnLeft">I'm left-handed</button><button class="b small pink" id="btnSkip" style="display:none">Skip</button>
 </div></div>
 
 <div class="screen" id="scPick"><div class="panel">
@@ -119,6 +119,7 @@ button.b:disabled{opacity:.4;cursor:default}
   <h2>Paused</h2>
   <div><button class="b" id="btnResume">Resume</button></div>
   <div><button class="b alt small" id="btnHand">Switch hand (now: right)</button></div>
+  <div><button class="b alt small" id="btnReach">Recalibrate arm reach</button></div>
   <div><button class="b pink small" id="btnQuit">Quit match</button></div>
 </div></div>
 
@@ -511,7 +512,7 @@ let padMesh = null;
 const pad = { pos: new V3(.2, 1.2, PZ), prev: new V3(.2, 1.2, PZ), vel: new V3(), tilt: 0, squash: 0 };
 function buildPaddle() { if (padMesh) scene.remove(padMesh); padMesh = makePaddle(0xff3b5c, opt.kids ? 1.15 : .85); const glove = add(padMesh, SPH, M.white, [0, -.19 * (opt.kids ? 1.1 : .9), .03], [.05, .06, .05]); add(glove, SPH, M.white, [-.75, .5, .6], [.4, .35, .35]); scene.add(padMesh); }
 buildPaddle();
-const hitR = () => (opt.kids ? .29 : .21) + (S.ctrl === 'cam' ? .02 : 0);
+const hitR = () => (opt.kids ? .29 : .21) + (S.ctrl === 'cam' ? .08 : 0);
 
 // ================= input =================
 const inp = { x: .2, y: 1.2, ok: false, hist: [], mouse: null, bot: false };
@@ -567,14 +568,15 @@ async function initCam() {
   }
 }
 function detect() {
+  if (window.__fakePose) { poseLM = window.__fakePose; return true; }
   if (!landmarker || video.readyState < 2 || video.currentTime === lastVT) return false;
   lastVT = video.currentTime;
   const res = landmarker.detectForVideo(video, performance.now());
   poseLM = res.landmarks && res.landmarks[0] || null;
   return true;
 }
-// hand -> paddle target in world units, relative to the shoulders (works at any distance from the camera)
-function poseToPaddle() {
+// hand position in shoulder widths from the shoulder midpoint (works at any distance from the camera)
+function poseRaw() {
   const lm = poseLM; if (!lm) return null;
   const vw = video.videoWidth, vh = video.videoHeight;
   const P = i => ({ x: (1 - lm[i].x) * vw, y: lm[i].y * vh, v: lm[i].visibility ?? 1 });
@@ -583,11 +585,21 @@ function poseToPaddle() {
   const sw = Math.hypot(ls.x - rs.x, ls.y - rs.y); if (sw < 8) return null;
   shoulderW = shoulderW ? lerp(shoulderW, sw, .08) : sw;
   const L = LMI[hand], w = P(L.w), ix = P(L.i);
-  if (w.v < .35) return null;
-  const hx = w.x * .6 + ix.x * .4, hy = w.y * .6 + ix.y * .4;
+  // near the frame edge the tracker gets unsure: keep following (clamped to the frame) instead of freezing
+  if (w.v < .02 && ix.v < .02) return null;
+  const cx = v => clamp(v, 0, vw), cy = v => clamp(v, 0, vh);
+  const hx = cx(w.x) * .6 + cx(ix.x) * .4, hy = cy(w.y) * .6 + cy(ix.y) * .4;
   const mx = (ls.x + rs.x) / 2, my = (ls.y + rs.y) / 2;
-  const ux = (hx - mx) / shoulderW, uy = (hy - my) / shoulderW;
-  return { x: ux * .42, y: 1.25 + (.85 - uy) * .3 };
+  return { ux: (hx - mx) / shoulderW, uy: (hy - my) / shoulderW };
+}
+// reach box measured in the calibration (shoulder widths); the inner 80% of it covers the whole table
+const REACH0 = { x0: -1.6, x1: 1.6, y0: -.7, y1: 1.7 };
+let reach = Object.assign({}, REACH0, JSON.parse(localStorage.smashPalsReach || '{}'));
+function poseToPaddle() {
+  const r = poseRaw(); if (!r) return null;
+  const mxw = (reach.x1 - reach.x0) * .1, myw = (reach.y1 - reach.y0) * .1;
+  const fx = (r.ux - reach.x0 - mxw) / (reach.x1 - reach.x0 - 2 * mxw), fy = (r.uy - reach.y0 - myw) / (reach.y1 - reach.y0 - 2 * myw);
+  return { x: lerp(-1.05, 1.05, fx), y: lerp(1.7, .85, fy), raw: r };
 }
 function camInput() {
   const t = poseToPaddle();
@@ -776,7 +788,7 @@ function launch(tx, tz, T, ax, clear = true) {
 }
 
 function playerShot() {
-  const sw = swing(), K = S.ctrl === 'mouse' ? 5.2 : 3.6;
+  const sw = swing(), K = S.ctrl === 'mouse' ? 5.2 : 5;
   const p = clamp((sw.speed - .6) / K, 0, 1.8);
   const pc = Math.min(p, 1), smash = p > .85;
   const dx = ball.p.x - pad.pos.x;
@@ -812,7 +824,7 @@ function playerShot() {
 }
 function aiShot(serve) {
   const o = OPP[S.opp];
-  let tx = rand(-.6, .6), tz = rand(.45, 1.15), T = o.pace * rand(.92, 1.08) * (serve ? 1.1 : 1), ax = 0, clear = true, oops = false;
+  let tx = rand(-.6, .6), tz = rand(.45, 1.15), T = o.pace * rand(.92, 1.08) * (serve ? 1.1 : 1) * (S.ctrl === 'cam' ? 1.12 : 1), ax = 0, clear = true, oops = false;
   if (o.smart && Math.random() < .7) tx = -Math.sign(pad.pos.x || rand(-1, 1)) * rand(.3, .62);
   const smash = !serve && ball.p.y > 1.15 && Math.random() < o.smash;
   if (smash) { T *= .65; tz = rand(.8, 1.2); }
@@ -1038,7 +1050,13 @@ function updatePaddle(dt) {
   else if (S.ctrl === 'mouse') { const w = mouseToWorld(); if (w) pushInput(w.x, w.y); }
   const k = 1 - Math.exp(-dt * (S.ctrl === 'mouse' ? 45 : 30));
   let tx = inp.x, ty = inp.y;
-  if (S.ctrl === 'cam') { const sw = swing(); tx += clamp(sw.vx * .04, -.15, .15); ty += clamp(sw.vy * .04, -.15, .15); }
+  if (S.ctrl === 'cam') {
+    const sw = swing(); tx += clamp(sw.vx * .03, -.12, .12); ty += clamp(sw.vy * .03, -.12, .12);
+    if (S.pred && S.pred.ok && (S.phase === 'serveP' || (S.phase === 'rally' && S.last === 'A'))) {
+      const d = Math.hypot(S.pred.x - tx, S.pred.y - ty), near = clamp(1 - (PZ - ball.p.z) / 2.2, 0, 1), pull = d < .45 ? near * .55 : 0;
+      tx = lerp(tx, S.pred.x, pull); ty = lerp(ty, S.pred.y, pull);
+    }
+  }
   pad.pos.x += (clamp(tx, -1.2, 1.2) - pad.pos.x) * k; pad.pos.y += (clamp(ty, .8, 1.9) - pad.pos.y) * k;
   pad.vel.subVectors(pad.pos, pad.prev).multiplyScalar(1 / Math.max(dt, 1e-3));
   pad.squash = Math.max(0, pad.squash - dt * 5);
@@ -1103,13 +1121,14 @@ function updateVisuals(dt, gdt, t) {
 let lastT = performance.now(), T0 = 0;
 function tick(dt) {
   S.clock += dt; T0 += dt;
-  if (S.ctrl === 'cam' && landmarker) { if (detect()) { camInput(); if (S.mode === 'calib') calibCheck(dt); } }
+  if (S.ctrl === 'cam' && landmarker) { if (detect()) { camInput(); if (S.mode === 'calib') calibCheck(dt); else if (S.mode === 'reach') reachCheck(dt); } }
   let gdt = dt * S.slow;
   if (S.freeze > 0) { S.freeze -= dt; gdt = 0; }
   if (S.slowT > 0) { S.slowT -= dt; if (S.slowT <= 0) S.slow = 1; }
-  if (S.mode === 'pause') gdt = 0;
+  const frozen = S.mode === 'pause' || (S.mode === 'reach' && rc.ret === 'pause');
+  if (frozen) gdt = 0;
   updatePaddle(dt);
-  if (S.mode !== 'pause') { updateAI(gdt, T0); physics(gdt); updateGame(gdt, dt); }
+  if (!frozen) { updateAI(gdt, T0); physics(gdt); updateGame(gdt, dt); }
   if (inp.bot) botThink();
   updateVisuals(dt, gdt, T0); ageFx(dt);
 }
@@ -1163,19 +1182,63 @@ function calibCheck(dt) {
 function setHand(h, go) {
   hand = h; localStorage.smashPalsHand = h; handEMA = null; inp.hist.length = 0;
   $('btnHand').textContent = 'Switch hand (now: ' + (h === 'R' ? 'right' : 'left') + ')';
-  if (go) { SFX.whistle(); goPick(); }
+  if (go) { SFX.whistle(); startReach('pick'); }
+}
+const RSTEPS = [
+  { k: 'x0', t: 'Reach far LEFT ⬅️', ok: r => r.ux < -.6, better: (a, b) => a < b },
+  { k: 'x1', t: 'Reach far RIGHT ➡️', ok: r => r.ux > .6, better: (a, b) => a > b },
+  { k: 'y0', t: 'Reach UP ⬆️', ok: r => r.uy < .3, better: (a, b) => a < b },
+  { k: 'y1', t: 'Reach DOWN ⬇️ (to your belly)', ok: r => r.uy > .9, better: (a, b) => a > b } ];
+const rc = { step: 0, t: 0, hold: 0, ext: null, ret: 'pick', got: {} };
+function startReach(ret) {
+  rc.step = 0; rc.t = 0; rc.hold = 0; rc.ext = null; rc.ret = ret; rc.got = {};
+  S.mode = 'reach'; showScreen('calib'); $('camBox').style.display = 'block'; $('camBox').classList.add('big');
+  $('btnRight').style.display = $('btnLeft').style.display = 'none'; $('btnSkip').style.display = '';
+}
+function reachCheck(dt) {
+  const st = RSTEPS[rc.step], r = poseRaw();
+  rc.t += dt;
+  $('calibH').textContent = `${rc.step + 1}/4 · ${st.t}`;
+  if (r) {
+    const v = st.k[0] === 'x' ? r.ux : r.uy;
+    if (rc.ext === null || st.better(v, rc.ext)) { if (rc.ext !== null && Math.abs(v - rc.ext) > .08) rc.hold = 0; rc.ext = v; }
+    if (st.ok(r) && Math.abs(v - rc.ext) < .15) rc.hold += dt; else rc.hold = Math.max(0, rc.hold - dt * .5);
+  }
+  $('calibP').textContent = !r ? 'Step back until the camera sees your shoulders and your hand.' : 'Stretch your arm comfortably as far as you can and hold it there.';
+  document.querySelector('#bar i').style.width = Math.min(100, rc.hold / .6 * 100) + '%';
+  if (rc.hold > .6 || rc.t > 7) {
+    if (rc.ext !== null && (rc.hold > .6 || st.ok(st.k[0] === 'x' ? { ux: rc.ext } : { uy: rc.ext }))) rc.got[st.k] = rc.ext;
+    tone(700 + rc.step * 150, 900 + rc.step * 150, .12, 'triangle', .2);
+    rc.step++; rc.t = 0; rc.hold = 0; rc.ext = null;
+    if (rc.step >= RSTEPS.length) finishReach(false);
+  }
+}
+function finishReach(skip) {
+  if (!skip) {
+    const n = Object.assign({}, REACH0, rc.got);
+    if (n.x1 - n.x0 < 1.4) { n.x0 = REACH0.x0; n.x1 = REACH0.x1; }
+    if (n.y1 - n.y0 < 1.0) { n.y0 = REACH0.y0; n.y1 = REACH0.y1; }
+    reach = n; localStorage.smashPalsReach = JSON.stringify(reach);
+  }
+  handEMA = null; inp.hist.length = 0; SFX.whistle();
+  $('camBox').classList.remove('big'); $('calibH').textContent = 'Raise your paddle hand!';
+  $('btnRight').style.display = $('btnLeft').style.display = ''; $('btnSkip').style.display = 'none';
+  if (rc.ret === 'pause') { S.mode = 'pause'; showScreen('scPause'); } else goPick();
 }
 $('btnRight').onclick = () => setHand('R', true);
+$('btnSkip').onclick = () => finishReach(true);
+$('btnReach').onclick = () => startReach('pause');
 $('btnLeft').onclick = () => setHand('L', true);
 $('btnBack').onclick = () => { S.mode = 'menu'; showScreen('scTitle'); };
 function pause(on) {
-  if (on && S.mode === 'play') { S.mode = 'pause'; showScreen('scPause'); }
+  if (on && S.mode === 'play') { S.mode = 'pause'; showScreen('scPause'); $('btnReach').style.display = S.ctrl === 'cam' ? '' : 'none'; $('btnHand').style.display = S.ctrl === 'cam' ? '' : 'none'; }
   else if (!on && S.mode === 'pause') { S.mode = 'play'; showScreen(null); }
 }
 $('pauseBtn').onclick = () => pause(true);
 $('btnResume').onclick = () => pause(false);
 $('btnQuit').onclick = () => { bubble = null; goPick(); };
 $('btnHand').onclick = () => setHand(hand === 'R' ? 'L' : 'R', false);
+$('btnReach').style.display = 'none';
 $('btnAgain').onclick = () => startMatch(S.opp);
 $('btnNext').onclick = () => startMatch(Math.min(OPP.length - 1, S.opp + 1));
 $('btnMenu').onclick = goPick;
@@ -1190,7 +1253,7 @@ function botThink() {
   const amp = window.__botPower ?? .3, k = comingIn ? clamp(dz / .6, 0, 1) : S.phase === 'serveP' && S.tossed && ball.v.y < 0 ? clamp((ball.p.y - target.y) / .4, 0, 1) : 1;
   pushInput(target.x - amp * k, target.y + amp * .3 * k);
 }
-window.__smash = { S, ball, pad, ai, inp, OPP, startMatch, opt,
+window.__smash = { S, ball, pad, ai, inp, OPP, startMatch, opt, poseToPaddle, startReach, get reach() { return reach; }, rc,
   sim(sec, fps = 60) { for (let i = 0; i < sec * fps; i++) tick(1 / fps); render(1 / fps); },
   bot(on) { inp.bot = on; } };
 </script>
