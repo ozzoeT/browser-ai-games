@@ -1,7 +1,7 @@
 'use strict';
-// One skeleton per fighter, shared by its five bodies. Poses are 30 numbers, limbs are solved with two-bone IK.
-const POSE_KEYS = { hp: [0, 3], hr: [3, 3], cr: [6, 3], nr: [9, 3], rh: [12, 3], lh: [15, 3], bd: [18, 3], th: [21, 1], rf: [22, 4], lf: [26, 4] };
-const PN = 30;
+// One skeleton per fighter, shared by its five bodies. Poses are 33 numbers, limbs are solved with two-bone IK.
+const POSE_KEYS = { hp: [0, 3], hr: [3, 3], cr: [6, 3], nr: [9, 3], rh: [12, 3], lh: [15, 3], bd: [18, 3], th: [21, 1], rf: [22, 4], lf: [26, 4], sn: [30, 3] }; // sn: shield normal or second blade (Vellum & Iron)
+const PN = 33;
 function pose(o, base) {
   const a = base ? Float32Array.from(base) : new Float32Array(PN);
   for (const k in o) { const [i, n] = POSE_KEYS[k], v = o[k]; for (let j = 0; j < n; j++) a[i + j] = n === 1 ? v : v[j] || 0; } return a;

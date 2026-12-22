@@ -164,6 +164,9 @@ varying vec2 vQ; varying float vR, vA;
 void main(){ float r = length(vQ), m = 1.; vec3 o; if (vA < .1) discard;
 #if WORLD == 0
   vec2 q = vQ; m = step(length(q * vec2(1., 1.6)), .85 - .3 * max(0., q.x)); o = vR > .35 ? vec3(.72, .06, .03) : vec3(.06);
+#ifdef VELLUM
+  o = vR > .62 ? vec3(.80, .50, .035) : vec3(.10); m *= vR > .3 ? 1. : 0.;
+#endif
 #elif WORLD == 1
   m = smoothstep(1., 0., r) * (.5 + .5 * sin(uT * 3. + vR * 60.)); o = (vR > .5 ? vec3(.1, .8, 1.) : vec3(1., .15, .6)) * 2.;
 #elif WORLD == 2
@@ -182,7 +185,7 @@ const FX = {
     this.A = mk(); this.B = mk(); this.C = mk(); this.K = mk(); const inst = g => { const q = new THREE.InstancedBufferGeometry(); q.index = g.index; for (const k in g.attributes) q.setAttribute(k, g.attributes[k]); q.setAttribute('iA', this.A); q.setAttribute('iB', this.B); q.setAttribute('iC', this.C); q.setAttribute('iK', this.K); q.instanceCount = 0; return q; };
     this.quad = inst(new THREE.PlaneGeometry(2, 2)); this.cube = inst(new THREE.BoxGeometry(1.5, 1.5, 1.5));
     for (let i = 0; i < N; i++) this.parts.push({ on: 0, p: V3(), v: V3(), c: [1, 1, 1], life: 0, max: 1, s: 1, s1: 0, g: 0, drag: 0, k: 0, rot: 0, vr: 0, sd: Math.random(), w: 1, prog: 0, a: 1 }); this.next = 0;
-    const mat = (w, vs, fs, d, x) => new THREE.ShaderMaterial(Object.assign({ vertexShader: vs, fragmentShader: fs, defines: Object.assign({ WORLD: w }, d), uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide }, FX_BLEND(w), x));
+    const mat = (w, vs, fs, d, x) => new THREE.ShaderMaterial(Object.assign({ vertexShader: vs, fragmentShader: fs, defines: Object.assign(VD(w), d), uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide }, FX_BLEND(w), x));
     // blade ribbons (0 hero, 1.. spare)
     this.rib = [0, 1, 2].map(() => { const n = 40, g = new THREE.BufferGeometry(), P = new THREE.BufferAttribute(new Float32Array(n * 6), 3), Q = new THREE.BufferAttribute(new Float32Array(n * 4), 2); P.setUsage(THREE.DynamicDrawUsage); Q.setUsage(THREE.DynamicDrawUsage); g.setAttribute('position', P); g.setAttribute('uv', Q); const I = []; for (let i = 0; i < n - 1; i++) { const a = i * 2; I.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } g.setIndex(I); return { n, g, P, Q, pts: [], life: .16, c: V3(1, 1, 1) }; });
     const S = []; const r = rng(5); for (let i = 0; i < 150; i++) S.push(r(), r(), r(), r()); const ag = new THREE.InstancedBufferGeometry(), pq = new THREE.PlaneGeometry(2, 2); ag.index = pq.index; ag.setAttribute('position', pq.attributes.position); ag.setAttribute('iS', new THREE.InstancedBufferAttribute(new Float32Array(S), 4)); ag.instanceCount = 150;

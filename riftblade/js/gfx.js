@@ -1,5 +1,7 @@
 'use strict';
 // Five renderers in one: a surface shader and a full-screen style per world, composited through masks.
+// VELLUM: the ink world as an illuminated manuscript (Vellum & Iron sets window.VELLUM before this file).
+const VD = w => w === 0 && window.VELLUM ? { WORLD: w, VELLUM: 1 } : { WORLD: w };
 const WNAME = ['INK', 'NEON', 'COMIC', 'VOXEL', 'OIL'];
 const ACC = ['#e6392f', '#19e3ff', '#ffd21f', '#6be35f', '#ffb52e'];
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -31,10 +33,16 @@ const SUN = [V3(.35, .8, .5), V3(-.4, .75, .35), V3(-.5, .75, .5), V3(.55, .7, .
 const VERT = `
 attribute vec3 aCol; attribute vec4 aFx; attribute float aSw;
 varying vec3 vC, vN, vW; varying vec4 vF; uniform float uT, uGrow;
+#ifdef VELLUM
+varying vec3 vR, vRn;
+#endif
 #include <common>
 #include <skinning_pars_vertex>
 void main(){
   vC = aCol; vF = aFx; vec3 objectNormal = normal;
+#ifdef VELLUM
+  vR = position; vRn = normal;
+#endif
   #include <skinbase_vertex>
   #include <skinnormal_vertex>
   vec3 transformed = position;
@@ -51,6 +59,9 @@ void main(){
 const FRAG = `
 ${GL_COMMON}
 varying vec3 vC, vN, vW; varying vec4 vF;
+#ifdef VELLUM
+varying vec3 vR, vRn;
+#endif
 uniform sampler2DShadow tSh; uniform mat4 uShM, uRefM; uniform sampler2D tRef; uniform vec4 uPt[4]; uniform vec3 uPc[4]; uniform vec3 uAccW;
 uniform vec3 uTint; uniform float uDyn, uFlash, uGhost, uId, uDis, uRim, uAng;
 uniform vec3 uFog; uniform float uFogK;
@@ -83,10 +94,21 @@ void main(){
 #if WORLD == 0
   if (kind > 2.5) {
     float b = mix(.45, fb(vW.xz * 1.6) * .6 + fb(vW.xz * 6.) * .4, smoothstep(60., 22., R)); C = vec3(.82, .76, .64) * (1.04 - smoothstep(.42, .75, b) * .22); id = .03;
+#ifdef VELLUM
+    C *= 1. - .16 * smoothstep(.45, .6, n1(vec2(vW.x * 1.1 + vW.z * .4, vW.z * 9.))) * smoothstep(17., 7., R);
+#else
     float a = atan(vW.x, vW.z), w = .8 + .5 * sin(a * .5 + .8), q = (R - 13.6 - sin(a * 2.) * .15) / w, dry = n1(vec2(a * 9., q * 46.)); 
     float ring = smoothstep(1., .8, abs(q)) * smoothstep(.12, .42, dry + .62 - .38 * smoothstep(-1., 3.1, a)); C = mix(C, vec3(.035), ring * .92);
     if (R > 15.) C *= 1. - .3 * smoothstep(.52, .7, fb(vW.xz * 2.7 + 9.)) * smoothstep(50., 25., R);
+#endif
   }
+#ifdef VELLUM
+  if (kind > 1.5 && kind < 2.5) { // mail: rows of rings; lamellar: rows of laced plates. Painted on the rest pose, so they never swim.
+    vec3 q = abs(normalize(vRn)); vec2 g = q.y > .75 ? vR.xz : q.x > .72 ? vR.zy : vR.xy; bool lam = kind > 2.; g *= lam ? vec2(27., 17.) : vec2(33., 33.); float row = floor(g.y); g.x += .5 * mod(row, 2.); vec2 f = fract(g) - .5; float fade = smoothstep(17., 7., dist);
+    if (lam) { float e = smoothstep(.36, .46, max(abs(f.x), f.y + .02)); C *= mix(1., .16, e * fade); C *= 1. + .25 * smoothstep(.12, .05, length(f - vec2(0., .18))); }
+    else { float e = smoothstep(.17, .05, abs(length(f * vec2(1., 1.15) + vec2(0., .1)) - .36)); C *= mix(.8, mix(1.18, .22, e), fade); }
+  }
+#endif
   float l = clamp(ndl * .5 + .5, 0., 1.); l = l * l * mix(.45, 1., sh); if (kind > 2.5) l = mix(.42, 1., sh);
   o = C * (.34 + .8 * l) * mix(.55, 1., ao); if (kind > .5 && kind < 1.5) o += .5 * pow(max(dot(N, H), 0.), 24.); o += C * em * .6 + pl * .35;
 #elif WORLD == 1
@@ -196,10 +218,25 @@ void main(){
   vec3 d = normalize(vD); float a = atan(d.x, -d.z), e = asin(clamp(d.y, -1., 1.)); vec2 p = vec2(a, e); vec3 o = uFog;
 #if WORLD == 0
   o = mix(vec3(.80, .74, .62), vec3(.88, .83, .72), smoothstep(0., .5, e)); o *= .97 + .06 * fb(p * 22.);
+#ifdef VELLUM
+  { // a gilded sun with a red rim and flaming rays
+    vec2 q = p - vec2(.25, .20); float r = length(q) + (n1(p * 190.) - .5) * .006, g = atan(q.y, q.x), ray = abs(fract(g / 6.28318 * 16. + .06 * sin(r * 90.) * step(.5, fract(g / 6.28318 * 8.))) - .5) * 2.;
+    vec3 gold = vec3(.80, .50, .035) * (.88 + .24 * fb(p * 70.)); float lim = .092 + .040 * (1. - ray) * step(.14, 1. - ray); o = mix(o, gold, smoothstep(lim, lim - .004, r)); o = mix(o, vec3(.70, .04, .02), smoothstep(.0055, .0035, abs(r - .083))); o = mix(o, vec3(.70, .04, .02), smoothstep(.0025, .001, abs(r - .070)) * .8);
+  }
+  for (int i = 0; i < 4; i++) { float f = float(i), s = f * 41. + 3.; // rolling hills, a castle on some of them
+    float x = a * (2.6 - f * .3) + s, h = .030 + (.075 - .012 * f) * fb(vec2(x * 1.15, s)) * (1.55 + .5 * sin(x * .9)) - f * .008, bl = 0.;
+    if (i < 3) { float cw = 1.15, c = floor(x / cw), q = (fract(x / cw) - .5) * cw, r = h11(c * 7. + s); if (r > .42) { float k = (.75 + .7 * h11(c + s)) * (1. - .16 * f), z = q / k; float t = 0.;
+        t = max(t, step(abs(z), .125) * .040); t = max(t, step(abs(z + .02), .034) * .094); t = max(t, step(abs(z - .115), .024) * .068); t = max(t, step(abs(z + .125), .022) * .058); t = max(t, (.030 - abs(z - .115)) * 1.1 * step(abs(z - .115), .030) + step(abs(z - .115), .030) * .068);
+        t += step(.5, fract(z * 34.)) * step(.001, t) * step(.03, abs(z - .115)) * .0065; if (t > 0.) { float base = .030 + (.075 - .012 * f) * fb(vec2((c + .5) * cw * 1.15, s)) * (1.55 + .5 * sin((c + .5) * cw * .9)) - f * .008; bl = base + t * k - .006; } } }
+    else h += .012 * pow(abs(sin(a * 46. + 3. * sin(a * 9.))), .6) * smoothstep(.35, .6, fb(vec2(a * 6., 4.)));
+    h = max(h, bl); h += .004 * n1(vec2(a * 200., s)); float m = smoothstep(h + .0015, h - .001, e), f0 = -.01 + .012 * f, fade = smoothstep(f0, max(h * .95, f0 + .012), e);
+    vec3 k = mix(vec3(.80, .74, .62), vec3(.80, .74, .62) * mix(.66, .16, f / 3.), fade * (.7 + .5 * fb(vec2(a * 60., e * 240.)))); o = mix(o, k, m * .95); }
+#else
   float sd = length((p - vec2(.25, .19)) * vec2(1., 1.)); o = mix(o, vec3(.74, .05, .025), smoothstep(.098, .094, sd + (n1(p * 190.) - .5) * .008));
   for (int i = 0; i < 4; i++) { float f = float(i), s = f * 37. + 5.; float x = a * (3.4 - f * .42) + s; float c = floor(x), q = fract(x) - .5; float h = 0.;
     for (int k = -1; k < 2; k++) { float r = h11(c + float(k) + s); float w = q - float(k) - (r - .5) * .5; h = max(h, (.10 + .17 * r) * (1. - .16 * f) * exp(-pow(abs(w) * (2.1 + r * 1.3), 2.6))); }
     h += .013 * ridge(a * 3., s) + .010 * n1(vec2(a * 200., s)) + .012 - f * .006; float m = smoothstep(h + .003, h - .002, e); float f0 = -.01 + .015 * f, fade = smoothstep(f0, max(h * .95, f0 + .012), e); vec3 k = mix(vec3(.80, .74, .62), vec3(.80, .74, .62) * mix(.72, .10, f / 3.), fade * (.65 + .55 * fb(vec2(a * 60., e * 240.)))); o = mix(o, k, m * .93); }
+#endif
   float mist = smoothstep(.62, .3, abs(e - .035) * 9. + fb(vec2(a * 14. + uT * .12, e * 60.)) * .7); o = mix(o, vec3(.86, .80, .69), mist * .75);
 #elif WORLD == 1
   o = mix(vec3(.34, .035, .30), vec3(.018, .012, .085), smoothstep(-.02, .34, e)); o += vec3(.9, .15, .35) * exp(-abs(e) * 16.) * .28;
@@ -246,7 +283,11 @@ float lz(vec2 u){ float d = texture2D(tD, u).x; return uNF.x * uNF.y / (uNF.y - 
 float edge(vec2 u, float r){
   vec2 p = r / uRes; float z = lz(u), i = texture2D(tC, u).a, e = 0.; if (z > 160.) z = 160.;
   for (int k = 0; k < 4; k++) { vec2 o = k == 0 ? vec2(1., 0.) : k == 1 ? vec2(0., 1.) : k == 2 ? vec2(.7, .7) : vec2(.7, -.7); float a = min(lz(u + o * p), 160.), b = min(lz(u - o * p), 160.); e = max(e, smoothstep(.02 + z * .0008, .06 + z * .0016, abs(a + b - 2. * z) / z));
-    float ia = texture2D(tC, u + o * p).a, ib = texture2D(tC, u - o * p).a; e = max(e, step(.012, abs(ia - i) + abs(ib - i)) * .8); }
+    float ia = texture2D(tC, u + o * p).a, ib = texture2D(tC, u - o * p).a; e = max(e, step(.012, abs(ia - i) + abs(ib - i)) * .8);
+#ifdef VELLUM
+    if (abs(i - .0654) + abs(ia - .0654) + abs(ib - .0654) < .015) e = 0.; // open ground seen edge-on is not an outline
+#endif
+  }
   return e * smoothstep(110., 34., z);
 }
 // Comic pen: heavy brush on silhouettes, fine nib where colours meet.
@@ -283,8 +324,17 @@ vec3 style(vec2 uv){
   float g = n1(q * .5) * .35 + n2(q * .13) * .4 + n1(q * .035) * .25, d = 1. - l + (g - .5) * .26;
   float w = smoothstep(.16, .25, d) * .10 + smoothstep(.34, .42, d) * .22 + smoothstep(.54, .62, d) * .26 + smoothstep(.72, .80, d) * .34; w += clamp(lb - l, 0., .4) * .55 * smoothstep(.2, .6, d); w -= clamp(l - lb, 0., .3) * .3;
   float th = .6 + 1.9 * smoothstep(.3, .7, n2(q * .045)); float e = edge(u, th * S); e *= smoothstep(.16, .42, n1(q * vec2(.7, .22)) * .7 + n2(q * .06) * .5);
+#ifdef VELLUM
+  { float ph = (q.x + q.y * .8) * .215 + (n1(q * .02) - .5) * 2.4, ln = abs(fract(ph) - .5) * 2., ph2 = (q.x - q.y * .9) * .215 + (n2(q * .02) - .5) * 2., l2 = abs(fract(ph2) - .5) * 2.;
+    float sh1 = smoothstep(.30, .66, d), sh2 = smoothstep(.56, .84, d); w = w * .62 + .55 * smoothstep(1. - sh1 * .62 + .1, 1. - sh1 * .62 - .1, 1. - ln) * step(.02, sh1) + .4 * smoothstep(1. - sh2 * .5 + .1, 1. - sh2 * .5 - .1, 1. - l2) * step(.02, sh2); }
+#endif
   float ink = clamp(max(w, e * .96), 0., 1.); float fib = n1(q * vec2(.9, .12)) * .5 + n2(q * vec2(.15, .8)) * .5; vec3 pp = vec3(.945, .905, .815) * (.955 + .075 * fib) - .03 * smoothstep(.75, .9, n1(q * .6)); 
   vec3 o = mix(pp, vec3(.055, .055, .075), ink * (.94 + .1 * (fib - .5))); float rd = smoothstep(.10, .26, pow(c.r, .4545) - pow(max(c.g, c.b), .4545)); o = mix(o, vec3(.83, .13, .08) * (.72 + .5 * g) * mix(.45, 1.12, smoothstep(.15, .75, l)), rd * (1. - e * .75));
+#ifdef VELLUM
+  { vec3 z = pow(max(c.rgb, 0.), vec3(.4545)); float tone = mix(.42, 1.1, smoothstep(.12, .7, l)), k = 1. - e * .75, bu = smoothstep(.10, .22, z.b - max(z.r, z.g)), gn = smoothstep(.07, .17, z.g - max(z.r, z.b)), gd = smoothstep(.24, .40, min(z.r, z.g * 1.18) - z.b) * (1. - rd);
+    o = mix(o, vec3(.13, .26, .56) * (.78 + .5 * g) * tone * 1.1, bu * k); o = mix(o, vec3(.17, .42, .27) * (.8 + .45 * g) * tone * 1.1, gn * k);
+    float leaf = .5 + .5 * sin(q.x * .013 + q.y * .021 + n1(q * .03) * 5.); o = mix(o, vec3(.86, .62, .16) * (.8 + .22 * g + .26 * leaf * leaf * leaf) * tone, gd * k); float hh = clamp(ink - .35, 0., 1.) * .6; o *= 1. - hh * max(bu, max(gn, max(gd, rd))) * (1. - e); }
+#endif
   o *= 1. - .34 * smoothstep(.42, .85, vg + (g - .5) * .12); return o;
 #elif WORLD == 1
   vec2 d = (uv - .5) * (.0022 + .004 * dot(uv - .5, uv - .5) + uHurt * .012); vec3 c = fxaa(uv); c.r = texture2D(tC, uv + d).r * .7 + c.r * .3; c.b = texture2D(tC, uv - d).b * .7 + c.b * .3; vec3 st = vec3(0.); for (int i = 1; i < 5; i++) { float k = float(i) * .018; st += (texture2D(tB2, uv + vec2(k, 0.)).rgb + texture2D(tB2, uv - vec2(k, 0.)).rgb) * (.16 / float(i)); } c += texture2D(tB, uv).rgb * .42 + texture2D(tB2, uv).rgb * .34 + st * vec3(.5, .75, 1.1);
@@ -342,9 +392,9 @@ const GFX = {
     for (let w = 0; w < 5; w++) {
       const g = new THREE.Group(); g.visible = false; this.scene.add(g);
       const fog = { value: lin(FOG[w][0]) }, k = { value: FOG[w][1] };
-      const mk = (o = {}, dy = 0) => new THREE.ShaderMaterial(Object.assign({ vertexShader: VERT, fragmentShader: FRAG, defines: { WORLD: w }, uniforms: Object.assign({ uFog: fog, uFogK: k, uTint: { value: V3(1, 1, 1) }, uFlash: { value: 0 }, uGhost: { value: 0 }, uId: { value: 0 }, uDis: { value: 0 }, uRim: { value: 0 }, uAng: { value: 0 }, uGrow: { value: 0 }, uDyn: { value: dy } }, U) }, o));
-      const sky = new THREE.Mesh(new THREE.SphereGeometry(300, 32, 20), new THREE.ShaderMaterial({ vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.); }', fragmentShader: SKYFRAG, defines: { WORLD: w }, uniforms: Object.assign({ uFog: fog }, U), side: THREE.BackSide, depthWrite: false })); sky.renderOrder = -5; sky.frustumCulled = false; g.add(sky);
-      this.worlds.push({ g, st: mk(), dy: mk({}, 1), stD: mk({ side: THREE.DoubleSide }), dyD: mk({ side: THREE.DoubleSide }, 1), post: fs(POST, P, { WORLD: w }), acc: lin(parseInt(ACC[w].slice(1), 16)), accS: V3(...[1, 3, 5].map(i => parseInt(ACC[w].substr(i, 2), 16) / 255)), upd: [], ground: null });
+      const mk = (o = {}, dy = 0) => new THREE.ShaderMaterial(Object.assign({ vertexShader: VERT, fragmentShader: FRAG, defines: VD(w), uniforms: Object.assign({ uFog: fog, uFogK: k, uTint: { value: V3(1, 1, 1) }, uFlash: { value: 0 }, uGhost: { value: 0 }, uId: { value: 0 }, uDis: { value: 0 }, uRim: { value: 0 }, uAng: { value: 0 }, uGrow: { value: 0 }, uDyn: { value: dy } }, U) }, o));
+      const sky = new THREE.Mesh(new THREE.SphereGeometry(300, 32, 20), new THREE.ShaderMaterial({ vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.); }', fragmentShader: SKYFRAG, defines: VD(w), uniforms: Object.assign({ uFog: fog }, U), side: THREE.BackSide, depthWrite: false })); sky.renderOrder = -5; sky.frustumCulled = false; g.add(sky);
+      this.worlds.push({ g, st: mk(), dy: mk({}, 1), stD: mk({ side: THREE.DoubleSide }), dyD: mk({ side: THREE.DoubleSide }, 1), post: fs(POST, P, VD(w)), acc: lin(parseInt(ACC[w].slice(1), 16)), accS: V3(...[1, 3, 5].map(i => parseInt(ACC[w].substr(i, 2), 16) / 255)), upd: [], ground: null });
     }
     this.focus = V3(); this.resize();
   },

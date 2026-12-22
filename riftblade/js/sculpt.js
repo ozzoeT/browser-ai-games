@@ -287,6 +287,15 @@ const PROP = {
   taichi: { s: 1, hip: .97, belly: .1, chest: .26, sh: .49, neck: .6, shW: .18, hipW: .095, up: .3, fo: .28, th: .435, sn: .425 },
   muay: { s: 1, hip: .97, belly: .1, chest: .27, sh: .51, neck: .61, shW: .21, hipW: .1, up: .29, fo: .27, th: .435, sn: .425 },
   capo: { s: 1, hip: 1, belly: .1, chest: .25, sh: .49, neck: .59, shW: .2, hipW: .1, up: .3, fo: .28, th: .45, sn: .44 },
+  // Vellum & Iron soldiers
+  norman: { s: 1, hip: .96, belly: .1, chest: .26, sh: .5, neck: .6, shW: .205, hipW: .1, up: .29, fo: .27, th: .43, sn: .42 },
+  varangian: { s: 1, hip: 1, belly: .1, chest: .27, sh: .53, neck: .63, shW: .23, hipW: .11, up: .31, fo: .29, th: .45, sn: .435 },
+  saxon: { s: 1, hip: .95, belly: .1, chest: .26, sh: .5, neck: .6, shW: .2, hipW: .1, up: .29, fo: .28, th: .425, sn: .415 },
+  castilian: { s: 1, hip: .97, belly: .1, chest: .26, sh: .5, neck: .6, shW: .2, hipW: .1, up: .29, fo: .27, th: .435, sn: .425 },
+  templar: { s: 1, hip: .99, belly: .1, chest: .27, sh: .52, neck: .62, shW: .215, hipW: .105, up: .3, fo: .28, th: .445, sn: .43 },
+  lombard: { s: 1, hip: .96, belly: .1, chest: .26, sh: .5, neck: .6, shW: .2, hipW: .1, up: .29, fo: .28, th: .43, sn: .42 },
+  saracen: { s: 1, hip: .97, belly: .1, chest: .26, sh: .49, neck: .59, shW: .19, hipW: .095, up: .295, fo: .28, th: .435, sn: .425 },
+  almogavar: { s: 1, hip: .94, belly: .1, chest: .26, sh: .49, neck: .585, shW: .205, hipW: .1, up: .29, fo: .28, th: .42, sn: .41 },
   brute: { s: 1.5, hip: 1.05, belly: .16, chest: .45, sh: .98, neck: 1.02, shW: .58, hipW: .28, up: .56, fo: .58, th: .46, sn: .42, headZ: .25 }
 };
 for (const k in PROP) PROP[k].J = joints(PROP[k]);
@@ -754,9 +763,85 @@ function buildFighter(t) {
   return meshSmooth(S, .0145);
 }
 
+// ---- Vellum & Iron: eight soldiers of the twelfth century. kind 1.8 is drawn as mail, 2.3 as laced plates.
+function buildWarrior(t) {
+  const S = new Sculpt(), J = PROP[t].J, r = .105, H = [0, J[3][1] + .13, .015], a = J[4], b = J[5], w = J[6], hy = J[0][1], cy = J[2][1], sy = J[4][1], hx = J[10][0], arm = [0, 0, .67], M = { mir: 1 };
+  const K = 0x17171c, W = 0xf0e9d8, R = 0xc8281a, B = 0x24489c, G = 0xd9a11e, V = 0x2c7a4a, STEEL = 0xb9bbc0, IRON = 0x9b9da4, LEA = 0x5a4634, MAIL = 1.8, LAM = 2.3, skin = t === 'saracen' ? 0xc09a72 : t === 'almogavar' ? 0xc8a27c : 0xdac3a2;
+  const g = o => S.group(Object.assign({ kind: 0, em: 0, mir: 0, paint: 0, sub: 0, k: .012 }, o)), pl = (n, d) => (x, y, z) => Math.sin(Math.atan2(z, x) * n) * d;
+  const sleeve = (c, r0, r1, l, fr = .5) => S.cone(lerp3(a, b, fr), l, r1, r0, .012, { ...M, bone: 4, rot: arm, col: c }), cuff = (c, r0, r1, l, at) => S.cone(lerp3(b, w, at), l, r1, r0, .01, { ...M, bone: 5, rot: arm, col: c });
+  // A skirt split for riding: hips plus one panel per thigh, so a long stride opens it instead of tearing it.
+  const skirt = (c, len, r0, r1, n = 8, d = .006) => { S.cone([0, hy - .05, 0], .13, r0 + .03, r0 - .02, .012, { bone: 0, col: c, k: .05, ripple: pl(n, d) }); S.cone([hx + .012, J[10][1] - len / 2, 0], len / 2, r1, r0 * .72, .012, { ...M, bone: 10, col: c, k: .05, ripple: (x, y, z) => Math.sin(Math.atan2(z, x - Math.sign(x) * hx) * n) * d }); };
+  const hem = (c, y, rad, th = .012) => S.tor([hx + .012, J[10][1] - y, 0], rad, th, { ...M, bone: 10, col: c });
+  const belt = (c, th = .02, rad = .132) => { S.tor([0, hy + .075, 0], rad, th, { bone: 0, col: c }); S.box([0, hy + .072, rad + .016], [.026, .022, .016], .01, { bone: 0, col: G }); };
+  const coif = (k = 1) => { g({ bone: 3, k: .03, col: IRON, kind: MAIL }); S.ell([0, H[1] + r * .2, H[2] - r * .34], [r * 1.02 * k, r * 1.12, r * .96]); S.ell([0, H[1] - r * .6, H[2] - r * .1], [r * .92 * k, r * .5, r * .86]); S.cone([0, sy + .06, -.004], .05, .125, .085, .012, { bone: 2, k: .04 }); };
+  const boots = (c, m = 1) => { g({ k: .02 }); feet(S, J, c, m); }, wraps = (c, x = .055) => { g({ k: .006, col: c }); for (let i = 0; i < 8; i++) S.tor([hx, J[11][1] - .08 - i * .038, -.006], x + .007 - i * .0028, .0085, { ...M, bone: 11, rot: [.22, 0, .1] }); };
+  const brow = (c, th = .012) => { g({ bone: 3, k: .01, col: c }); S.curve([[r * .1, H[1] + r * .2, H[2] + r * .92], [r * .4, H[1] + r * .3, H[2] + r * .84], [r * .68, H[1] + r * .18, H[2] + r * .62]], th, th * .6, M); };
+  const beard = (c, l, n = 7, wd = .55) => { g({ bone: 3, k: .02, col: c }); S.ell([0, H[1] - r * .72, H[2] + r * .42], [r * .56, r * .36, r * .42]); for (let i = 0; i < n; i++) { const q = (i / (n - 1) - .5) * 2, y = H[1] - r * .7, L = l * (1 - Math.abs(q) * .45); S.curve([[q * r * wd, y, H[2] + r * (.75 - Math.abs(q) * .35)], [q * r * wd * .9, y - r * L * .55, H[2] + r * (.95 - Math.abs(q) * .3)], [q * r * wd * .5, y - r * L, H[2] + r * .85]], r * .15, r * .03); } S.curve([[r * .05, H[1] - r * .35, H[2] + r * .97], [r * .34, H[1] - r * .42, H[2] + r * .9], [r * .56, H[1] - r * .8, H[2] + r * .72]], r * .1, r * .03, M); };
+  const conical = (c, hgt, nasal) => { g({ bone: 3, k: .014, col: c, kind: 1 }); const y = H[1] + r * .42; S.cone([0, y + hgt / 2 * r, H[2] - r * .1], hgt / 2 * r, r * 1.04, r * .16, .014); S.ell([0, y + r * .28, H[2] - r * .1], [r * 1.07, r * .62, r * 1.07]); S.group({ k: .006, col: G }); S.tor([0, y, H[2] - r * .1], r * 1.09, .012); S.box([0, y + r * .4, H[2] + r * .88], [.011, r * .5, .01], .005, { rot: [-.42, 0, 0] }); if (nasal) { S.group({ k: .008, col: c }); S.box([0, H[1] + r * .08, H[2] + r * 1.13], [.0135, r * .42, .008], .006, { rot: [-.05, 0, 0] }); } };
+  const cross = (c, x, y, z, s, th, bone, dz = .12) => { for (const [ex, ey] of [[th, s * 1.25], [s, th]]) S.box([x, y, z], [ex, ey, dz], .001, { paint: 1, col: c, bone }); };
+  const hood = { eye: 0x111114, lip: 0x9a6a58 };
+  const scabbard = c => { g({ k: .008, bone: 0 }); S.box([hx + .1, hy - .14, -.12], [.014, .36, .028], .01, { col: c, rot: [.55, 0, .12] }); S.box([hx + .155, hy + .09 - .56, -.315], [.018, .03, .03], .01, { col: G, rot: [.55, 0, .12] }); };
+
+  if (t === 'norman') {
+    S.set({ kind: MAIL }); body(S, J, { c: IRON, skin: IRON, top: IRON, arm: IRON, fore: IRON, leg: 0x6e6a66, shin: IRON, m: 1.04 }); S.set({ kind: 0 }); g({ k: .02 }); head(S, H, r, skin, hood); brow(0x6b4a2a); coif();
+    g({ k: .03, col: IRON, kind: MAIL }); S.cone([0, cy + .1, 0], .19, .15, .2, .015, { bone: 2 }); sleeve(IRON, .082, .1, .17); skirt(IRON, .4, .19, .19, 7, .004);
+    g({ k: .01 }); S.cone([hx + .012, J[10][1] - .43, 0], .035, .197, .19, .008, { ...M, bone: 10, col: R, ripple: pl(9, .006) }); hem(G, .4, .2, .009); belt(LEA); g({ k: .01, col: R, bone: 2 }); S.curve([[a[0] * .9, sy + .06, 0], [a[0] * .3, sy - .1, .165], [-.13, cy - .06, .14]], .016, .016); S.curve([[a[0] * .9, sy + .06, -.02], [a[0] * .3, sy - .1, -.16], [-.13, cy - .06, -.13]], .016, .016); scabbard(R);
+    conical(STEEL, 1.35, 1); g({ k: .012 }); fists(S, J, LEA, 1.05); boots(LEA);
+  } else if (t === 'varangian') {
+    S.set({ kind: MAIL }); body(S, J, { c: IRON, skin: IRON, top: IRON, arm: IRON, fore: B, leg: 0x55524e, shin: 0x55524e, m: 1.12 }); S.set({ kind: 0 }); g({ k: .02 }); head(S, H, r * 1.02, skin, hood); brow(0xb98a4a, .015); coif(1.04);
+    g({ k: .02, col: G, kind: LAM }); S.cone([0, cy + .07, 0], .19, .165, .205, .016, { bone: 2, ripple: (x, y) => Math.sin(y * 107) * .003 }); S.cone([a[0] + .035, sy - .02, 0], .07, .115, .07, .012, { ...M, bone: 4, rot: arm }); g({ k: .008, col: R, bone: 2 }); S.tor([0, cy + .04, .002], .186, .014);
+    g({ k: .03, col: B }); skirt(B, .42, .2, .21, 8, .008); cuff(B, .062, .058, .1, .4); g({ k: .008 }); hem(G, .4, .216, .014); hem(G, .33, .205, .006); belt(LEA, .026, .15); S.tor(lerp3(b, w, .8), .046, .012, { ...M, bone: 5, rot: arm, col: G });
+    beard(0xc9a86a, 2.1, 9, .7); g({ k: .006, bone: 3, col: R }); S.tor([0, H[1] - r * 2.1, H[2] + r * .88], .03, .009); conical(IRON, 1.15, 0); g({ k: .008, bone: 3, col: IRON, kind: 1 }); S.tor([r * .36, H[1] + r * .06, H[2] + r * .92], r * .25, .008, { mir: 1, rot: [1.4, 0, 0] }); S.box([0, H[1] - r * .02, H[2] + r * 1.12], [.012, r * .34, .008], .006);
+    g({ k: .012 }); fists(S, J, skin, 1.12); boots(LEA, 1.08); wraps(0x8d8472, .058);
+  } else if (t === 'saxon') {
+    const C = 0xcfc3a6, T = 0x6f6758, HR = 0xb9853a; body(S, J, { c: C, skin, top: C, arm: C, fore: C, leg: T, shin: T, m: 1 }); head(S, H, r, skin, hood); brow(HR, .013);
+    g({ k: .03, col: C }); const q = pl(22, .0045); S.cone([0, cy + .09, 0], .2, .15, .195, .015, { bone: 2, ripple: q }); sleeve(C, .08, .09, .17); cuff(C, .072, .062, .12, .42); S.cone([0, hy - .06, 0], .14, .2, .145, .012, { bone: 0, ripple: q }); S.cone([hx + .01, J[10][1] - .14, 0], .13, .165, .14, .012, { ...M, bone: 10, k: .05, ripple: pl(12, .005) });
+    g({ k: .008 }); hem(R, .27, .172, .013); belt(LEA, .022, .15); S.box([-.1, hy + .02, .13], [.11, .022, .016], .01, { bone: 0, col: LEA, rot: [0, -.35, .12] }); S.box([-.2, hy + .046, .085], [.03, .017, .016], .01, { bone: 0, col: G, rot: [0, -.35, .12] });
+    g({ k: .03, bone: 3, col: HR }); S.ell([0, H[1] + r * .1, H[2] - r * .45], [r * .92, r * 1.02, r * .7]); for (let i = 0; i < 9; i++) { const u = (i / 8 - .5) * 3.6, s = Math.sin(u), c = -Math.cos(u); S.curve([[s * r * .85, H[1] + r * .3, H[2] + c * r * .8], [s * r * 1.05, H[1] - r * .5, H[2] + c * r * 1], [s * r * .95, H[1] - r * 1.35, H[2] + c * r * 1.05]], r * .19, r * .05); }
+    g({ bone: 3, k: .01, col: HR }); S.curve([[r * .04, H[1] - r * .32, H[2] + r * 1.02], [r * .4, H[1] - r * .42, H[2] + r * .92], [r * .66, H[1] - r * 1.15, H[2] + r * .78]], r * .13, r * .03, M);
+    conical(0x8f9096, .95, 1); g({ k: .012 }); fists(S, J, skin); boots(LEA); wraps(0xb8ac90);
+  } else if (t === 'castilian') {
+    S.set({ kind: MAIL }); body(S, J, { c: IRON, skin: IRON, top: IRON, arm: IRON, fore: IRON, leg: IRON, shin: IRON, m: 1.03 }); S.set({ kind: 0 }); coif(1.02);
+    g({ k: .03, col: R }); S.cone([0, cy + .08, 0], .22, .148, .185, .016, { bone: 2 }); skirt(R, .5, .19, .21, 9, .009); // golden castle on the breast
+    S.group({ k: .012, col: G, bone: 2 }); const ky = cy + .08; for (const [x, y, ex, ey] of [[0, -.035, .062, .042], [0, .04, .021, .04], [-.045, .022, .015, .03], [.045, .022, .015, .03], [0, .088, .027, .009], [-.045, .058, .02, .007], [.045, .058, .02, .007]]) S.box([x, ky + y, .185 - Math.abs(x) * .3], [ex, ey, .013], .004); S.set({ col: K }); S.box([0, ky - .048, .197], [.014, .026, .008], .004);
+    g({ k: .008 }); hem(G, .47, .216, .012); belt(LEA, .02, .15); scabbard(K);
+    g({ bone: 3, k: .01, col: STEEL, kind: 1 }); S.cone([0, H[1] + r * .85, H[2] - r * .08], r * .42, r * 1.1, r * .98, .012); S.cone([0, H[1] + r * .02, H[2] + r * .12], r * .72, r * .82, r * 1.0, .012); S.set({ kind: 0, col: K }); S.box([r * .42, H[1] + r * .26, H[2] + r * 1.0], [r * .33, r * .055, r * .2], .004, { ...M, rot: [0, .42, 0] }); S.set({ col: G, kind: 1 }); S.tor([0, H[1] + r * 1.27, H[2] - r * .08], r * 1.0, .012); S.box([0, H[1] + r * .1, H[2] + r * 1.12], [.01, r * .72, .012], .006); S.box([0, H[1] + r * .42, H[2] + r * .99], [r * .62, .009, .025], .006); S.set({ kind: 0, col: K }); for (let i = 0; i < 6; i++) S.ell([r * (.25 + (i % 3) * .2), H[1] - r * (.18 + (i / 3 | 0) * .22), H[2] + r * (1.0 - (i % 3) * .09)], [.0075, .0075, .02], M);
+    g({ k: .012 }); fists(S, J, IRON, 1.06); boots(IRON);
+  } else if (t === 'templar') {
+    S.set({ kind: MAIL }); body(S, J, { c: IRON, skin: IRON, top: IRON, arm: IRON, fore: IRON, leg: IRON, shin: IRON, m: 1.08 }); S.set({ kind: 0 }); coif(1.02);
+    g({ k: .03, col: W }); S.cone([0, cy + .08, 0], .22, .155, .195, .016, { bone: 2 }); skirt(W, .56, .2, .23, 7, .01); cross(R, 0, cy + .1, .2, .078, .021, 2); g({ k: .01 }); belt(K, .016, .158); scabbard(K);
+    g({ bone: 3, k: .01, col: STEEL, kind: 1 }); S.cone([0, H[1] + r * .2, H[2] + r * .0], r * 1.0, r * 1.02, r * 1.12, .014); S.cone([0, H[1] + r * 1.3, H[2]], r * .1, r * 1.1, r * .86, .012); S.set({ kind: 0, col: K }); S.box([r * .44, H[1] + r * .3, H[2] + r * .96], [r * .36, r * .06, r * .22], .004, { ...M, rot: [0, .42, 0] }); for (let i = 0; i < 9; i++) S.ell([r * (.24 + (i % 3) * .2), H[1] - r * (.12 + (i / 3 | 0) * .22), H[2] + r * (1.03 - (i % 3) * .1)], [.0075, .0075, .02], M);
+    S.set({ kind: 1, col: G }); S.box([0, H[1] + r * .2, H[2] + r * 1.1], [.011, r * 1.02, .012], .006); S.box([0, H[1] + r * .3, H[2] + r * 1.0], [r * .75, .009, .02], .006, { sub: 0 }); S.set({ kind: 0, col: K }); S.box([r * .44, H[1] + r * .2, H[2] + r * 1.02], [r * .34, r * .045, r * .16], .004, { ...M, rot: [0, .42, 0] });
+    g({ k: .012 }); fists(S, J, IRON, 1.08); boots(IRON, 1.03);
+  } else if (t === 'lombard') {
+    const half = (x, y) => hex(x > 0 ? R : W), other = x => hex(x > 0 ? W : R); body(S, J, { c: W, skin, top: half, arm: half, fore: half, leg: other, shin: other, m: 1.02 }); g({ k: .02 }); head(S, H, r, skin, hood); brow(K); g({ k: .02 });
+    g({ k: .03, col: half }); S.cone([0, cy + .09, 0], .2, .145, .192, .016, { bone: 2, ripple: pl(18, .004) }); sleeve(half, .078, .088, .165); skirt(half, .27, .18, .185, 8, .008); g({ k: .008 }); hem(K, .25, .19, .009); belt(LEA, .022, .145);
+    g({ k: .03, col: IRON, kind: MAIL }); S.cone([0, sy + .03, 0], .075, .19, .09, .012, { bone: 2 }); S.ell([0, H[1] - r * .1, H[2] - r * .4], [r * .98, r * 1.05, r * .82], { bone: 3 }); S.ell([0, H[1] - r * .85, H[2] + r * .02], [r * .84, r * .36, r * .78], { bone: 3 });
+    g({ bone: 3, k: .02, col: STEEL, kind: 1 }); S.ell([0, H[1] + r * .72, H[2] - r * .06], [r * 1.02, r * .72, r * 1.05]); S.cone([0, H[1] + r * .56, H[2] - r * .04], .012, r * 1.72, r * 1.05, .008); S.box([0, H[1] + r * 1.36, H[2] - r * .06], [.008, .02, r * .8], .008); g({ bone: 3, k: .006, col: K }); S.tor([0, H[1] + r * .74, H[2] - r * .06], r * 1.06, .009);
+    g({ k: .006, bone: 2, col: G }); S.tor([.07, cy + .1, .168], .026, .007, { rot: [1.57, 0, 0] }); g({ k: .012 }); fists(S, J, LEA, 1.05); boots(K);
+  } else if (t === 'saracen') {
+    body(S, J, { c: V, skin, top: V, arm: V, fore: V, leg: W, shin: W, m: .97 }); head(S, H, r, skin, { eye: 0x111114, lip: 0x8a5a48 }); brow(K, .014); beard(K, .95, 7, .5);
+    g({ k: .02, col: G, kind: LAM }); S.cone([0, cy + .06, 0], .2, .145, .185, .016, { bone: 2, ripple: (x, y) => Math.sin(y * 107) * .003 }); S.cone([0, hy - .06, 0], .1, .195, .15, .012, { bone: 0 }); g({ k: .03, col: V }); skirt(V, .54, .19, .235, 9, .011); sleeve(V, .078, .1, .165); cuff(V, .08, .098, .1, .3);
+    g({ k: .008 }); hem(G, .51, .24, .013); S.tor(lerp3(b, w, .62), .098, .009, { ...M, bone: 5, rot: arm, col: G }); S.tor(lerp3(a, b, .45), .094, .013, { ...M, bone: 4, rot: arm, col: G }); g({ k: .02, bone: 0, col: R }); S.tor([0, hy + .07, 0], .145, .03); S.caps([.08, hy + .03, .15], [.1, hy - .22, .2], .026, .034);
+    g({ bone: 3, k: .02, col: W }); for (let i = 0; i < 3; i++) S.tor([0, H[1] + r * (.46 + i * .2), H[2] - r * .1], r * (.98 - i * .08), .027, { rot: [i % 2 ? .16 : -.14, 0, i % 2 ? .12 : -.12] }); S.ell([0, H[1] + r * .2, H[2] - r * .42], [r * .9, r * .8, r * .66]); S.curve([[r * .6, H[1] + r * .1, H[2] - r * .85], [r * .75, H[1] - r * .9, H[2] - r * .95], [r * .5, H[1] - r * 1.9, H[2] - r * 1.1]], r * .26, r * .18);
+    g({ bone: 3, k: .012, col: STEEL, kind: 1 }); S.ell([0, H[1] + r * .9, H[2] - r * .1], [r * .8, r * .62, r * .8]); S.cone([0, H[1] + r * 1.62, H[2] - r * .1], r * .32, r * .34, r * .03, .006); S.caps([0, H[1] + r * 1.9, H[2] - r * .1], [0, H[1] + r * 2.35, H[2] - r * .1], .008, .004, { col: G });
+    g({ k: .012 }); fists(S, J, skin); boots(R); g({ k: .02, col: R }); S.cone([hx, J[11][1] - .22, -.004], .12, .052, .066, .01, { ...M, bone: 11 });
+  } else {
+    const F = 0x4b3c2e, C = 0x8c7a5e, HR = 0x1e1a18; body(S, J, { c: C, skin, top: C, arm: skin, fore: skin, leg: skin, shin: LEA, m: .98, waist: .92 }); head(S, H, r, skin, hood); brow(HR, .015); beard(HR, 1.35, 8, .62);
+    g({ k: .02, bone: 3, col: HR }); S.ell([0, H[1] + r * .3, H[2] - r * .35], [r * .95, r * .95, r * .85]); for (let i = 0; i < 13; i++) { const u = (i / 12 - .5) * 4.3, s = Math.sin(u), c = -Math.cos(u), l = 1.5 + (i * 7 % 5) * .17; S.curve([[s * r * .8, H[1] + r * .5, H[2] + c * r * .8], [s * r * 1.18, H[1] - r * .2, H[2] + c * r * 1.1], [s * r * 1.15, H[1] + r * .4 - r * l, H[2] + c * r * 1.2]], r * .2, r * .05); }
+    g({ bone: 3, k: .008, col: IRON, kind: MAIL }); S.ell([0, H[1] + r * .72, H[2] - r * .1], [r * .99, r * .52, r * 1.0]); g({ bone: 3, k: .008, col: G, kind: 1 }); S.tor([0, H[1] + r * .55, H[2] - r * .1], r * 1.0, .012, { rot: [.1, 0, 0] });
+    g({ k: .03, col: C }); S.cone([0, cy + .08, 0], .2, .138, .185, .014, { bone: 2 }); skirt(C, .2, .17, .175, 7, .008); g({ k: .03, col: F }); const fur = (x, y, z) => Math.sin(x * 90 + y * 40) * Math.sin(z * 80 - y * 70) * .008; S.ell([0, sy + .02, -.02], [a[0] + .07, .1, .15], { bone: 2, ripple: fur }); S.ell([0, cy + .1, -.12], [.18, .24, .075], { bone: 2, ripple: fur }); S.ell([a[0] + .02, sy - .01, 0], [.1, .095, .105], { ...M, bone: 4, ripple: fur });
+    g({ k: .01 }); for (let i = 0; i < 5; i++) S.tor([0, hy + .025 + i * .022, 0], .137, .0125, { bone: 0, col: i % 2 ? R : G }); S.curve([[.1, hy + .06, .1], [.12, hy - .08, .16], [.1, hy - .26, .17]], .028, .034, { bone: 0, col: (x, y) => hex(Math.sin(y * 150) > 0 ? R : G) }); S.box([-.15, hy - .03, .08], [.05, .06, .03], .015, { bone: 0, col: LEA, rot: [0, -.5, 0] });
+    g({ k: .01, col: LEA }); S.cone(lerp3(b, w, .55), .085, .05, .062, .008, { ...M, bone: 5, rot: arm }); S.cone([hx, J[11][1] - .2, -.006], .16, .052, .072, .008, { ...M, bone: 11 }); for (let i = 0; i < 4; i++) S.tor([hx, J[11][1] - .08 - i * .075, -.006], .07 - i * .004, .007, { ...M, bone: 11, col: 0xb8a47c, rot: [i % 2 ? .3 : -.3, 0, 0] });
+    g({ k: .012 }); fists(S, J, skin); feet(S, J, LEA);
+  }
+  return meshSmooth(S, .0145);
+}
+
 // Jobs, runnable on any thread.
 function runJob(j) {
   if (j.k === 'dojo') return buildFighter(j.t);
+  if (j.k === 'war') return buildWarrior(j.t);
   if (j.k === 'hero') return buildHero(j.w);
   if (j.k === 'dragon') {
     const h = j.part ? .044 : .088;
