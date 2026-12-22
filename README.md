@@ -8,6 +8,7 @@ A webcam dance game where you repeat poses from memory to the beat, webcam table
 
 | Game | Genre | Players | Path |
 |---|---|---|---|
+| Riftblade | 3D arena sword fighting across five visual worlds (ink, neon, comic, voxel, oil paint), with six waves, a dragon boss and one extra life per run. Keyboard and mouse, gamepad or touch, English interface | 1 | [`riftblade/`](riftblade/) |
 | Aurea | Open-world 3D exploration: ride three dinosaurs, fly on Quetzalcoatlus and follow roaming herds. Keyboard or touch, English interface | 1 | [`aurea/`](aurea/) |
 | Smash Pals | Cartoon table tennis with your real hand in front of the webcam: swing to return the ball (swing speed = power, a big swing is a smash, too wild and it flies out), three silly opponents (a penguin in the snow, a curveball frog at the pond, a robot in a neon dome), aim helper ring, kids mode, your best smash saved as a comic photo; mouse and touch too, body tracking runs in the browser | 1 | [`smash-pals/`](smash-pals/) |
 | Pose Party | Webcam dance memory game: watch a sequence of poses (dab, disco, chicken, robot, airplane and more, 20 in all), then repeat it from memory to the beat while the music builds up and drops; the sequence grows and the tempo rises each round, body tracking runs in the browser | 1 | [`pose-party/`](pose-party/) |

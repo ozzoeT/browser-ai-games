@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Riftblade: one fight, five realities</title>
+<meta name="description" content="A 3D arcade brawler where one fight crosses five art styles: ink painting, neon city, comic book, voxels and oil paint. Every model is sculpted in code.">
+<meta property="og:title" content="Riftblade: one fight, five realities">
+<meta property="og:description" content="Slash through ink, neon, comic, voxel and oil-paint worlds. Free in your browser.">
+<meta property="og:image" content="../thumbs/riftblade.jpg">
+<style>
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#0b0a12;color:#fff;font:600 15px/1.35 "Bahnschrift","DIN Alternate","Segoe UI",system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+body{--a:#e6392f}body[data-w="1"]{--a:#19e3ff}body[data-w="2"]{--a:#ffd21f}body[data-w="3"]{--a:#6be35f}body[data-w="4"]{--a:#ffb52e}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}#ov{pointer-events:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+.hud{position:fixed;opacity:0;transition:opacity .3s;pointer-events:none}.play .hud{opacity:1}.ult .hud:not(#banner){opacity:0!important}
+#tl{left:max(20px,env(safe-area-inset-left));top:18px;display:flex;align-items:center;gap:14px}
+#ultb{--u:0;width:62px;height:62px;border-radius:50%;background:conic-gradient(var(--a) calc(var(--u)*1%),#0008 0);display:grid;place-items:center;pointer-events:auto}
+#ultb::before{content:"★";width:48px;height:48px;border-radius:50%;background:#100e1a;display:grid;place-items:center;font-size:22px;color:#fff6}
+#ultb.full::before{color:#100e1a;background:#fff}
+#hpw{width:min(270px,38vw);height:22px;background:#100e1a;transform:skewX(-18deg);padding:4px}#hpb{height:100%;width:100%;background:#3fe07a;transition:width .18s}#hpb.low{background:#ff4a3a}
+#sub{display:flex;align-items:center;gap:10px;margin-top:4px}#lives{display:flex;gap:3px;font-size:23px;line-height:1}#lives i{font-style:normal;color:#ff5168;-webkit-text-stroke:4px #100e1a;paint-order:stroke fill;transition:transform .4s}#lives .off{color:#4b4860;transform:scale(.8)}#ink{font-size:19px;letter-spacing:.02em;text-shadow:0 2px 0 #0009,0 0 8px #0008}
+#tr{right:max(76px,calc(env(safe-area-inset-right) + 70px));top:14px;text-align:right;text-shadow:0 2px 0 #0009,0 0 8px #0008}#score{font-size:30px;font-variant-numeric:tabular-nums;line-height:1}#combo{height:34px;font-size:16px}#combo b{font-size:30px;color:var(--a)}
+#pbtn{right:18px;top:16px;width:44px;height:44px;background:#100e1acc;border-radius:10px;pointer-events:auto;font-size:15px}
+#tiles{left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:8px}
+.tile{pointer-events:auto;position:relative;width:92px;height:50px;background:#100e1ad9;transform:skewX(-14deg);border-bottom:5px solid var(--a);transition:transform .12s,background .12s;touch-action:none}
+.tile>*{transform:skewX(14deg);font-style:normal}.tile i{position:absolute;left:12px;top:5px;font-size:12px;color:#fff9}.tile span{position:absolute;left:0;right:0;bottom:6px;font-size:16px}
+.tile em{position:absolute;right:-5px;top:-11px;min-width:24px;height:24px;line-height:24px;border-radius:12px;background:var(--a);color:#100e1a;font-size:15px;font-weight:800;padding:0 6px}.tile em:empty{display:none}
+.tile.on{background:var(--a);color:#100e1a;transform:skewX(-14deg) translateY(-7px)}.tile.on i{color:#100e1a}.tile.on em{background:#100e1a;color:#fff}.tile.foe:not(.on){animation:p 1s infinite alternate ease-in-out}.tile.cd:not(.on){opacity:.55}
+@keyframes p{to{background:color-mix(in srgb,var(--a) 38%,#100e1a)}}
+#banner,#wv{left:0;right:0;text-align:center;opacity:0!important}
+#banner{top:19%}#banner b{display:block;font-size:clamp(54px,11vw,150px);line-height:.95;font-weight:800;color:#fff;text-shadow:0 .05em 0 var(--a),0 0 .3em #0007}#banner i{font-style:normal;font-size:21px;text-shadow:0 2px 6px #000}
+#banner.go{animation:b 1.05s cubic-bezier(.1,.8,.2,1)}@keyframes b{0%{opacity:0;transform:scale(1.5) skewX(-9deg)}14%{opacity:1;transform:none}65%{opacity:1}100%{opacity:0;transform:translateX(3%)}}.ult #banner.go{animation-duration:1.9s}.ult #banner b{font-size:clamp(34px,9vw,136px)}
+#banner.go,#wv.go{opacity:1!important;animation-fill-mode:forwards}
+#wv{top:42%;font-size:clamp(26px,4.4vw,50px);text-shadow:0 3px 0 #0009,0 0 16px #000a}#wv small{display:block;font-size:17px;color:var(--a);filter:brightness(1.2)}#wv.go{animation:v 2s forwards}@keyframes v{0%{opacity:0;transform:translateY(16px)}15%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0}}
+#hint{left:50%;bottom:96px;transform:translate(-50%,12px);max-width:min(720px,92vw);background:#100e1ae0;padding:10px 18px;font-size:17px;text-align:center;opacity:0!important;transition:.25s}#hint.on{opacity:1!important;transform:translate(-50%,0)}.ult #hint{opacity:0!important}
+#boss{--b:#fff;left:50%;top:20px;transform:translateX(-50%);width:min(40vw,560px);display:none;text-align:center;text-shadow:0 2px 0 #0009}#boss.on{display:block}#boss div{height:14px;background:#100e1acc;transform:skewX(-18deg);padding:3px;margin-top:4px}#bossb{display:block;height:100%;background:var(--b);transition:width .2s}#bossw{color:var(--b)}
+.scr{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px}.scr.on{display:flex}
+#title{justify-content:flex-end;padding-bottom:max(5vh,20px);background:linear-gradient(transparent 58%,#0b0a12d9 90%)}
+h1{font-size:clamp(58px,11vw,165px);line-height:.8;font-weight:800;letter-spacing:-.045em;transform:skewX(-9deg);text-shadow:0 .035em 0 #0b0a12,0 .06em .2em #000b}
+h2{font-size:clamp(38px,7vw,84px);line-height:1;letter-spacing:-.03em}
+.sub{font-size:clamp(17px,2vw,24px);margin:16px 0 16px;text-shadow:0 2px 8px #000}
+.go{}.btn{background:#fff;color:#0b0a12;font-size:21px;font-weight:800;padding:13px 40px;transform:skewX(-14deg);transition:transform .12s,background .12s}.btn:hover,.btn:focus-visible{background:#ffd21f;outline:0;transform:skewX(-14deg) scale(1.05)}.btn.b{background:#100e1ad9;color:#fff;font-size:16px;padding:12px 24px}.btn.b:hover{background:#332d4c}
+.row{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;align-items:center}.keys{margin-top:16px;font-size:14px;color:#fffc;text-shadow:0 1px 4px #000}.keys b{color:#fff}
+#pause,#end{background:#0b0a12b8;gap:24px}#end{background:linear-gradient(90deg,#0b0a12e6 34%,transparent 78%);align-items:flex-start;text-align:left;padding-left:7vw}#rank{font-size:130px;line-height:.8;color:#ffd21f;font-weight:800;transform:skewX(-9deg)}#rank:empty{display:none}
+#stats{display:grid;grid-template-columns:1fr 1fr;gap:10px 40px;font-size:17px}#stats div{display:flex;justify-content:space-between;gap:28px;border-bottom:1px solid #fff3;padding-bottom:4px}#stats span{color:#fffb}
+#load{background:#0b0a12;gap:22px}#load h1{font-size:clamp(52px,10vw,130px)}#lbw{width:min(420px,76vw);height:10px;background:#fff2;transform:skewX(-18deg)}#lb{height:100%;width:0;background:linear-gradient(90deg,#e6392f 0 20%,#19e3ff 0 40%,#ffd21f 0 60%,#6be35f 0 80%,#ffb52e 0);background-size:min(420px,76vw) 100%}
+.t{display:none}@media(pointer:coarse){.play .t{display:block}.keys{display:none}#zone{position:fixed;left:0;top:90px;bottom:84px;width:46%}#stick{position:fixed;left:26px;top:calc(100% - 250px);width:120px;height:120px;border-radius:50%;background:#100e1a66;border:2px solid #fff5;pointer-events:none}#knob{position:absolute;left:34px;top:34px;width:48px;height:48px;border-radius:50%;background:#fffb}
+.tb{position:fixed;border-radius:50%;background:#100e1a99;border:2px solid #fff8;font-weight:800;font-size:14px;touch-action:none}#tslash{right:24px;bottom:104px;width:96px;height:96px;background:#fff3;font-size:18px}#theavy{right:130px;bottom:92px;width:68px;height:68px}#tdash{right:116px;bottom:172px;width:68px;height:68px}#tult{right:26px;bottom:212px;width:62px;height:62px;font-size:24px;opacity:.4}#tult.full{opacity:1;background:#fff;color:#100e1a}
+.tile{width:62px;height:46px}.tile span{font-size:12px}.tile i{display:none}#hint{bottom:auto;top:92px;font-size:15px}}
+@media(max-width:560px){#hpw{width:32vw}#score{font-size:22px}#boss{top:88px;width:80vw}#ultb{width:50px;height:50px}#ultb::before{width:38px;height:38px}#end{background:#0b0a12cc;padding-left:24px}#stats{grid-template-columns:1fr}#rank{font-size:90px}}
+@media(max-height:480px){#title{padding-bottom:14px}h1{font-size:19vh}#title .sub{margin:12px 0}#rank{font-size:60px}#end,#pause{gap:12px}}
+@media(prefers-reduced-motion:reduce){#banner.go{animation-name:v}.tile.foe:not(.on){animation:none}}
+</style>
+</head>
+<body data-w="0">
+<canvas id="c"></canvas><canvas id="ov"></canvas>
+<div id="zone" class="t"></div><div id="stick" class="t"><div id="knob"></div></div>
+<button id="tslash" class="t tb">SLASH</button><button id="theavy" class="t tb">HEAVY</button><button id="tdash" class="t tb">DASH</button><button id="tult" class="t tb" aria-label="Kaleidoscope">★</button>
+<div id="tl" class="hud"><button id="ultb" aria-label="Kaleidoscope"></button><div><div id="hpw"><div id="hpb"></div></div><div id="sub"><span id="lives" role="img"></span><span id="ink">INK</span></div></div></div>
+<div id="tr" class="hud"><div id="score">0</div><div id="combo"></div></div>
+<button id="pbtn" class="hud" aria-label="Pause">II</button>
+<div id="boss" class="hud">Dragon, now in <span id="bossw">INK</span><div><span id="bossb"></span></div></div>
+<div id="banner" class="hud"></div><div id="wv" class="hud"></div><div id="hint" class="hud"></div><div id="tiles" class="hud"></div>
+<section id="load" class="scr on"><h1>Riftblade</h1><div id="lbw"><div id="lb"></div></div><p id="lt">Opening five rifts</p></section>
+<section id="title" class="scr"><h1>Riftblade</h1><p class="sub">One fight, five realities. <span id="tbest"></span></p><div class="row"><button id="play" class="btn">Fight</button><button id="mute2" class="btn b">Sound on</button><a href="../index.html" class="btn b" style="text-decoration:none">All games</a></div><p class="keys"><b>WASD</b> move &nbsp; <b>Click / J</b> slash &nbsp; <b>Right click / K</b> heavy &nbsp; <b>Space</b> dash &nbsp; <b>1–5 or Q E</b> shift world &nbsp; <b>F</b> kaleidoscope</p></section>
+<section id="pause" class="scr"><h2>Paused</h2><div class="row"><button id="resume" class="btn">Resume</button><button id="mute" class="btn b">Sound on</button><button id="quit" class="btn b">Quit to title</button></div></section>
+<section id="end" class="scr"><h2 id="etitle"></h2><div id="rank"></div><div id="stats"></div><div class="row"><button id="again" class="btn">Try again</button><button id="home" class="btn b">Title</button></div></section>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
+<script src="js/sculpt.js"></script><script src="js/models.js"></script><script src="js/gfx.js"></script><script src="js/scenery.js"></script><script src="js/rig.js"></script><script src="js/fx.js"></script><script src="js/audio.js"></script><script src="js/game.js"></script>
+</body>
+</html>
