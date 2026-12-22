@@ -87,7 +87,7 @@ class Rig {
   child(i, pi, p, k, f = 1) { const a = this.J[i], b = this.J[pi]; this.L[i].copy(this.L[pi]).multiply(_m.makeTranslation(a[0] - b[0], a[1] - b[1], a[2] - b[2])).multiply(this.rot(p, k, f)); }
   solve(p = this.cur) {
     const J = this.J, s = this.P.s, L = this.L;
-    _eu.set(this.tilt, this.yaw, 0); this.root.compose(this.pos, _qq.setFromEuler(_eu), _a.setScalar(this.sc));
+    _eu.set(this.tilt, this.yaw, this.roll || 0); this.root.compose(this.pos, _qq.setFromEuler(_eu), _a.setScalar(this.sc));
     L[0].copy(this.rot(p, 3)).setPosition(J[0][0] + p[0] * s, J[0][1] + p[1] * s, J[0][2] + p[2] * s); this.child(1, 0, p, 6, .5); this.child(2, 1, p, 6, .5); this.child(3, 2, p, 9);
     // right arm first: it carries the blade
     const bd = _a.set(p[18], p[19], p[20]).normalize().transformDirection(L[2]); this.bd = (this.bd || V3()).copy(bd);

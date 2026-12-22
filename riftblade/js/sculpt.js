@@ -280,6 +280,13 @@ const PROP = {
   hero: { s: 1, hip: .96, belly: .1, chest: .26, sh: .5, neck: .6, shW: .19, hipW: .1, up: .29, fo: .27, th: .43, sn: .42 },
   grunt: { s: .95, hip: .74, belly: .1, chest: .26, sh: .5, neck: .58, shW: .27, hipW: .15, up: .3, fo: .3, th: .33, sn: .3, headZ: .08 },
   stalker: { s: 1, hip: 1.06, belly: .1, chest: .3, sh: .52, neck: .62, shW: .19, hipW: .1, up: .42, fo: .45, th: .48, sn: .47, headZ: .12 },
+  // Ink Dojo fighters
+  karate: { s: 1, hip: .96, belly: .1, chest: .26, sh: .5, neck: .6, shW: .195, hipW: .1, up: .29, fo: .27, th: .43, sn: .42 },
+  tiger: { s: 1, hip: .93, belly: .1, chest: .27, sh: .51, neck: .6, shW: .225, hipW: .11, up: .29, fo: .28, th: .415, sn: .405 },
+  drunk: { s: 1, hip: .95, belly: .1, chest: .25, sh: .48, neck: .58, shW: .18, hipW: .095, up: .3, fo: .28, th: .425, sn: .415 },
+  taichi: { s: 1, hip: .97, belly: .1, chest: .26, sh: .49, neck: .6, shW: .18, hipW: .095, up: .3, fo: .28, th: .435, sn: .425 },
+  muay: { s: 1, hip: .97, belly: .1, chest: .27, sh: .51, neck: .61, shW: .21, hipW: .1, up: .29, fo: .27, th: .435, sn: .425 },
+  capo: { s: 1, hip: 1, belly: .1, chest: .25, sh: .49, neck: .59, shW: .2, hipW: .1, up: .3, fo: .28, th: .45, sn: .44 },
   brute: { s: 1.5, hip: 1.05, belly: .16, chest: .45, sh: .98, neck: 1.02, shW: .58, hipW: .28, up: .56, fo: .58, th: .46, sn: .42, headZ: .25 }
 };
 for (const k in PROP) PROP[k].J = joints(PROP[k]);
@@ -657,8 +664,99 @@ function dragonSculpts(w) {
   return [B, H];
 }
 
+// ---- Ink Dojo: six martial artists, told apart by value and silhouette because the ink world drops every hue but red.
+// Open hands are bent back at the wrist: rest +z becomes "up" once the arm is stretched out.
+function openHand(S, J, c, kind, m = 1) {
+  const w = J[6], P = (a, b, z) => [w[0] + (.62 * a + .78 * b) * m, w[1] + (-.78 * a + .62 * b) * m, w[2] + z * m];
+  S.set({ k: .012, bone: 6, mir: 1, col: c }); S.ell(P(.03, 0, .005), [.036 * m, .045 * m, .04 * m], { rot: [0, 0, .67] });
+  if (kind === 'cup') {
+    for (let i = 0; i < 3; i++) { const z = (i - 2.2) * .021; S.caps(P(.07, .025, z), P(.085, -.012, z), .0145, .014); S.caps(P(.085, -.012, z), P(.05, -.034, z), .014, .013); }
+    S.curve([P(.06, 0, .03), P(.115, .01, .05), P(.145, 0, .02)], .0145, .011); S.curve([P(.045, -.03, .02), P(.1, -.035, .03), P(.135, -.02, .012)], .015, .012);
+  } else {
+    S.box(P(.045, 0, .045), [.043 * m, .017 * m, .048 * m], .015 * m, { rot: [0, 0, .67] });
+    for (let i = 0; i < 4; i++) { const x = (i - 1.5) * .022, l = .17 - Math.abs(i - 1.4) * .012; if (kind === 'claw') S.curve([P(.05, x, .085), P(.075, x * 1.45, .13), P(.12, x * 1.6, .135), P(.145, x * 1.5, .1)], .0145, .009); else S.curve([P(.048, x, .085), P(.05, x * 1.05, .13), P(.058, x * 1.05, l)], .0135, .01); }
+    if (kind === 'claw') S.curve([P(.045, .04, .02), P(.085, .07, .04), P(.13, .062, .04)], .016, .01); else S.curve([P(.045, .035, .02), P(.055, .062, .06), P(.06, .062, .1)], .015, .011);
+  }
+  S.set({ mir: 0 });
+}
+// Ink lines painted on bare skin.
+function muscles(S, J, m, c) {
+  const u = J[4][0], hy = J[0][1], cy = J[2][1], sy = J[4][1], o = { paint: 1, col: c, k: .001 };
+  S.box([0, (hy + sy) / 2, 0], [.0075, (sy - hy) * .45, .2], .001, { ...o, bone: 1 });
+  S.curve([[.01, sy - .15 * m, .12 * m], [u * .5, sy - .165 * m, .125 * m], [u * .95, sy - .1 * m, .08 * m]], .011, .009, { ...o, mir: 1, bone: 2 });
+  for (let i = 0; i < 3; i++) S.box([.035, cy + .035 - i * .062, .1 * m], [.04, .006, .05], .001, { ...o, mir: 1, bone: 1 });
+  S.curve([[.085 * m, cy + .06, .09 * m], [.09 * m, cy - .06, .085 * m], [.06 * m, hy + .03, .1 * m]], .009, .008, { ...o, mir: 1, bone: 1 });
+  S.curve([[.06, sy - .02, -.1 * m], [.12, sy - .11, -.1 * m], [.05, sy - .2, -.1 * m]], .009, .008, { ...o, mir: 1, bone: 2 });
+}
+function buildFighter(t) {
+  const S = new Sculpt(), J = PROP[t].J, H = [0, J[3][1] + .13, .015], r = .105, K = 0x15151a, W = 0xefe8d8, R = 0xd22a1a, a = J[4], b = J[5], w = J[6], hy = J[0][1], cy = J[2][1], sy = J[4][1], arm = [0, 0, .67], M = { mir: 1 };
+  const sleeve = (c, r0, r1, l, fr = .55) => S.cone(lerp3(a, b, fr), l, r1, r0, .012, { ...M, bone: 4, rot: arm, col: c }), cuff = (c, r0, r1, l, at) => S.cone(lerp3(b, w, at).map((v, i) => i === 2 ? v - .012 : v), l, r1, r0, .01, { ...M, bone: 5, rot: arm, col: c });
+  // Each trouser leg keeps clear of the other, or the cloth would weld into a skirt.
+  const legs = (c, t0, t1, s0, s1, l = .17) => { const x = Math.max(J[10][0] + .004, Math.max(t1, s0, s1) + .017), pl = (X, y, z) => Math.sin(Math.atan2(z, X - Math.sign(X) * x) * 7) * .005, o = { ...M, col: c, k: .012 }; S.cone([x, J[10][1] - .215, 0], .215, t1, t0, .012, { ...o, bone: 10, ripple: pl }); S.ell([x, J[11][1], 0], [t1 * .97, .1, t1 * .97], { ...o, bone: 11 }); S.cone([x, J[11][1] + .01 - l, -.005], l, s1, s0, .012, { ...o, bone: 11, ripple: pl }); };
+  const brow = (c, th = .012, dy = 0) => { S.group({ bone: 3, k: .01, col: c }); S.curve([[r * .1, H[1] + r * .22 + dy, H[2] + r * .92], [r * .4, H[1] + r * .32 + dy, H[2] + r * .84], [r * .68, H[1] + r * .2 + dy, H[2] + r * .62]], th, th * .6, M); };
+  const belt = (c, th = .024, rad = .122) => { S.group({ k: .012, bone: 0, col: c }); S.tor([0, hy + .075, 0], rad, th); S.box([0, hy + .072, rad + .018], [.032, .024, .022], .014); };
+
+  if (t === 'karate') {
+    const skin = 0xd8c2a0; body(S, J, { c: W, skin, top: W, arm: W, fore: skin, leg: W, shin: W, m: .98 }); head(S, H, r, skin, { eye: 0x111114, lip: 0x9a6a58 });
+    S.group({ k: .03, col: W }); S.cone([0, cy + .09, 0], .2, .13, .195, .02, { bone: 2 }); S.cone([0, hy - .035, 0], .12, .185, .13, .01, { bone: 0 });
+    sleeve(W, .082, .098, .165); cuff(W, .085, .1, .075, .22); legs(W, .1, .11, .105, .1, .165);
+    S.group({ k: .006, col: 0x3a3a40 }); S.curve([[.09, sy + .07, .02], [.07, sy - .02, .165], [-.045, cy - .04, .16]], .013, .012, { bone: 2 }); S.curve([[-.09, sy + .07, .02], [-.07, sy - .02, .172], [.05, cy - .04, .17]], .013, .012, { bone: 2 });
+    belt(K); S.group({ k: .02, bone: 3, col: K }); S.ell([0, H[1] + r * .42, H[2] - r * .22], [r * .9, r * .78, r * .96]); S.ell([0, H[1] - r * .05, H[2] - r * .55], [r * .74, r * .7, r * .55]);
+    for (let i = 0; i < 11; i++) { const q = (i / 10 - .5) * 3.4; S.curve([[Math.sin(q) * r * .5, H[1] + r * 1.05, H[2] - r * .1 + Math.cos(q) * r * .3], [Math.sin(q) * r * .85, H[1] + r * 1.12, H[2] + Math.cos(q) * r * .8], [Math.sin(q) * r * .95, H[1] + r * .72, H[2] + Math.cos(q) * r * 1.02]], r * .2, r * .03); }
+    S.group({ k: .006, bone: 3, col: R }); S.tor([0, H[1] + r * .42, H[2] - r * .06], r * .93, .012, { rot: [.08, 0, 0] }); S.box([0, H[1] + r * .4, H[2] - r * 1.02], [.022, .016, .016], .01);
+    brow(K); fists(S.group(), J, skin); feet(S, J, skin);
+  } else if (t === 'tiger') {
+    const skin = 0xdcc6a6; body(S, J, { c: skin, skin, top: skin, arm: skin, fore: skin, leg: 0xbdb39c, shin: W, m: 1.13 }); muscles(S, J, 1.13, 0x4a3a30);
+    S.set({ paint: 1, k: .001, col: 0x24201d }); for (let i = 0; i < 4; i++) { S.tor(lerp3(b, w, .12 + i * .2), .055, .0105, { ...M, bone: 5, rot: [.25 * (i % 2 ? 1 : -1), 0, .67 + (i % 2 ? .3 : -.2)] }); S.tor(lerp3(a, b, .25 + i * .18), .066, .0105, { ...M, bone: 4, rot: [.25 * (i % 2 ? 1 : -1), 0, .67 + (i % 2 ? .3 : -.2)] }); } S.set({ paint: 0 });
+    head(S, H, r * 1.02, skin, { eye: 0x111114, lip: 0x9a6a58 }); S.group({ k: .001, bone: 3, col: K }); for (let i = 0; i < 6; i++) S.ell([(i % 2 ? .026 : -.026), H[1] + r * 1.02 - (i >> 1) * .003, H[2] - .03 + (i >> 1) * .034 - .01], [.008, .007, .008]);
+    S.group({ k: .03, bone: 2, col: R }); S.curve([[a[0] * .9, sy + .06, 0], [a[0] * .35, sy - .08, .145], [-.09, cy - .04, .15], [-.15, cy - .1, .02]], .045, .05); S.curve([[a[0] * .9, sy + .06, -.01], [a[0] * .3, sy - .08, -.15], [-.1, cy - .04, -.14], [-.15, cy - .1, .02]], .045, .05); S.ell([a[0] + .01, sy + .015, 0], [.1, .085, .105]);
+    S.group({ k: .03, bone: 0, col: R }); S.cone([0, hy - .08, 0], .17, .215, .135, .012, { ripple: (x, y, z) => Math.sin(Math.atan2(z, x) * 9) * .007 }); belt(K, .034, .135);
+    S.group({ k: .03 }); legs(0xbdb39c, .115, .135, .12, .075, .11); S.group({ k: .008, col: 0x3a3630 }); for (let i = 0; i < 4; i++) S.tor([J[10][0], J[11][1] - .2 - i * .045, -.003], .056 - i * .003, .007, { ...M, bone: 11, rot: [.2 * (i % 2 ? 1 : -1), 0, 0] });
+    S.group({ k: .004, bone: 2, col: 0x5b2a1e }); for (let i = 0; i < 19; i++) { const q = i / 19 * 6.283, d = Math.cos(q); S.ell([Math.sin(q) * .115, sy + .055 - (d > 0 ? d * .15 : -d * -.03), d * .125 + .03], [.021, .021, .021]); }
+    brow(K, .017); openHand(S.group(), J, skin, 'claw', 1.12); feet(S, J, K, 1.05);
+  } else if (t === 'drunk') {
+    const G = 0x7f7a70, skin = 0xd2b896, D = 0x45423d; body(S, J, { c: skin, skin, top: skin, arm: G, fore: skin, leg: D, shin: D, m: .92 }); muscles(S, J, .92, 0x5b4636); head(S, H, r, skin, { eye: 0x111114, lip: 0x8a4a3c });
+    S.group({ k: .03, col: G }); S.cone([.0, cy + .09, -.025], .2, .135, .185, .015, { bone: 2 }); S.cone([0, hy - .06, -.01], .16, .23, .135, .01, { bone: 0, ripple: (x, y, z) => Math.sin(Math.atan2(z, x) * 7) * .009 });
+    S.ell([0, cy + .1, .16], [.062, .19, .075], { sub: 1, k: .03, bone: 2 }); sleeve(G, .08, .11, .17); cuff(G, .1, .15, .11, .25); legs(D, .095, .12, .115, .1, .15);
+    S.group({ k: .008, col: 0x2a2826 }); S.curve([[.075, sy + .07, 0], [.085, sy - .03, .13], [.06, cy - .06, .15]], .014, .013, { ...M, bone: 2 }); S.group({ k: .01, col: 0xa9a294 }); S.box([.12, hy - .14, .17], [.045, .05, .012], .006, { bone: 0, rot: [-.15, .5, .2] }); S.box([J[11][0], J[11][1] + .02, .1], [.045, .05, .014], .006, { bone: 13, rot: [0, 0, .15] });
+    belt(R, .03, .13); S.group({ k: .02, bone: 3, col: K }); S.ell([0, H[1] + r * .4, H[2] - r * .25], [r * .9, r * .74, r * .92]); S.ell([0, H[1] - r * .1, H[2] - r * .6], [r * .74, r * .74, r * .5]); S.ell([.01, H[1] + r * 1.32, H[2] - r * .35], [r * .36, r * .32, r * .36], { k: .012 });
+    for (const [x, z, l] of [[.6, .7, 1.3], [-.75, .5, 1.6], [.9, 0, 1.5], [-.9, -.1, 1.2], [.2, -1, 1.6], [-.35, -.95, 1.9]]) S.curve([[x * r * .7, H[1] + r * .8, H[2] + z * r * .7], [x * r * 1.05, H[1] + r * .3, H[2] + z * r * 1.05], [x * r * 1.12, H[1] + r * (.9 - l), H[2] + z * r * 1.15]], r * .1, r * .025);
+    for (let i = 0; i < 7; i++) { const q = (i / 6 - .5) * 1.9; S.curve([[Math.sin(q) * r * .5, H[1] - r * .75, H[2] + r * (.2 + .45 * Math.cos(q))], [Math.sin(q) * r * .55, H[1] - r * 1.15, H[2] + r * (.25 + .5 * Math.cos(q))]], r * .13, r * .03); }
+    S.group({ k: .006, bone: 3, col: R }); S.tor([.01, H[1] + r * 1.08, H[2] - r * .32], r * .27, .009); brow(K, .011, -.004);
+    S.group({ k: .03, bone: 0, col: 0xc79a62 }); S.ell([.2, hy - .09, .05], [.072, .075, .072]); S.ell([.2, hy + .015, .05], [.045, .045, .045]); S.caps([.2, hy + .05, .05], [.2, hy + .085, .05], .014, .012); S.group({ k: .004, bone: 0, col: R }); S.tor([.2, hy - .03, .05], .04, .01); S.caps([.2, hy - .02, .05], [.13, hy + .08, .05], .008, .008);
+    openHand(S.group(), J, skin, 'cup'); feet(S, J, D); S.group({ k: .01 }); S.box([J[12][0], .012, .045], [.058, .014, .148], .01, { ...M, bone: 12, col: 0xb08d55 });
+  } else if (t === 'taichi') {
+    const G = 0x212229, skin = 0xdcc8aa, V = 0xf3eee2; body(S, J, { c: G, skin, top: G, arm: G, fore: G, leg: G, shin: 0x2c2c33, m: .9 }); head(S, H, r, skin, { eye: 0x111114, lip: 0x9a6a58 });
+    const pl = (x, y, z) => Math.sin(Math.atan2(z, x) * 10) * .006; S.group({ k: .035, col: G }); S.cone([0, cy + .09, 0], .2, .125, .185, .02, { bone: 2 }); S.cone([0, hy - .1, 0], .2, .235, .125, .012, { bone: 0, ripple: pl });
+    S.cone([J[10][0] + .01, J[10][1] - .3, 0], .22, .165, .13, .012, { ...M, bone: 10 }); sleeve(G, .078, .105, .17); cuff(G, .095, .14, .125, .35); S.group({ k: .01, col: V }); cuff(V, .128, .142, .018, .76);
+    S.group({ k: .008, col: V, bone: 2 }); S.tor([0, sy + .085, 0], .062, .016); for (let i = 0; i < 4; i++) { S.caps([-.03, sy - .02 - i * .085, .155 - i * .006], [.03, sy - .02 - i * .085, .155 - i * .006], .008, .008); S.ell([0, sy - .02 - i * .085, .162 - i * .006], [.013, .011, .011]); } S.box([0, hy - .09, .185], [.01, .2, .012], .006, { bone: 0, rot: [-.22, 0, 0] });
+    S.group({ k: .001, bone: 2, col: V }); S.ell([0, sy - .13, -.15], [.075, .075, .02]); S.set({ paint: 1, col: K }); S.ell([-.04, sy - .13, -.16], [.04, .09, .06]); S.ell([0, sy - .095, -.16], [.038, .038, .06]); S.set({ col: V }); S.ell([0, sy - .167, -.16], [.037, .037, .06]); S.set({ paint: 0 });
+    belt(V, .02, .128); S.group({ k: .025, bone: 3, col: V }); S.ell([0, H[1] + r * .4, H[2] - r * .3], [r * .88, r * .72, r * .86]); S.ell([0, H[1] - r * .1, H[2] - r * .6], [r * .76, r * .8, r * .5]); S.ell([0, H[1] + r * 1.25, H[2] - r * .4], [r * .3, r * .3, r * .3], { k: .012 }); S.curve([[0, H[1] - r * .3, H[2] - r * .95], [0, H[1] - r * 1.3, H[2] - r * 1.35], [0, H[1] - r * 2.5, H[2] - r * 1.3]], r * .42, r * .06);
+    S.group({ k: .018, bone: 3, col: V }); S.curve([[0, H[1] - r * .7, H[2] + r * .6], [0, H[1] - r * 1.5, H[2] + r * .95], [0, H[1] - r * 2.9, H[2] + r * .85]], r * .36, r * .03); S.curve([[r * .3, H[1] - r * .6, H[2] + r * .55], [r * .3, H[1] - r * 1.3, H[2] + r * .8], [r * .12, H[1] - r * 2.2, H[2] + r * .85]], r * .2, r * .03, M); S.curve([[r * .06, H[1] - r * .36, H[2] + r * .95], [r * .4, H[1] - r * .5, H[2] + r * .88], [r * .62, H[1] - r * 1.15, H[2] + r * .75]], r * .085, r * .02, M);
+    S.caps([-.12, H[1] + r * 1.25, H[2] - r * .4], [.12, H[1] + r * 1.25, H[2] - r * .4], .007, .005, { col: R }); S.group({ bone: 3, k: .01, col: V }); S.curve([[r * .12, H[1] + r * .24, H[2] + r * .92], [r * .45, H[1] + r * .34, H[2] + r * .84], [r * .85, H[1] + r * .02, H[2] + r * .66]], .013, .006, M);
+    openHand(S.group(), J, skin, 'palm'); feet(S, J, K); S.group({ k: .008 }); S.box([J[12][0], .012, .043], [.055, .012, .142], .01, { ...M, bone: 12, col: V });
+  } else if (t === 'muay') {
+    const skin = 0xcbae8a, D = 0x4e3a2c; body(S, J, { c: skin, skin, top: skin, arm: skin, fore: W, leg: skin, shin: skin, m: 1.04, waist: .95 }); muscles(S, J, 1.04, D); head(S, H, r, skin, { eye: 0x111114, lip: 0x8a5a48 });
+    S.set({ k: .02 }); S.group({ k: .03, col: K }); S.cone([0, hy - .02, 0], .085, .165, .125, .012, { bone: 0 }); S.cone([J[10][0] + .016, J[10][1] - .12, 0], .13, .152, .105, .01, { ...M, bone: 10, ripple: (x, y, z) => Math.sin(Math.atan2(z, x - Math.sign(x) * .1) * 6) * .007 });
+    S.group({ k: .006, col: R }); S.tor([J[10][0] + .016, J[10][1] - .25, 0], .152, .012, { ...M, bone: 10 }); S.box([J[10][0] + .13, J[10][1] - .12, 0], [.012, .13, .03], .008, { ...M, bone: 10, rot: [0, 0, .18] }); S.group({ k: .01, bone: 0, col: W }); S.tor([0, hy + .07, 0], .121, .026); S.group({ k: .001, bone: 0, col: R }); S.box([0, hy + .07, .14], [.05, .016, .012], .004);
+    S.group({ k: .006, col: 0xa89c86 }); for (let i = 0; i < 6; i++) S.tor(lerp3(b, w, .38 + i * .115), .051 - i * .0035, .009, { ...M, bone: 5, rot: [.12 * (i % 2 ? 1 : -1), 0, .67] });
+    S.group({ k: .008, col: R }); S.tor(lerp3(a, b, .42), .066, .012, { ...M, bone: 4, rot: arm }); S.curve([lerp3(a, b, .42).map((v, i) => i === 0 ? v + .06 : v), [b[0] + .02, b[1] + .05, .0], [b[0] + .045, b[1] - .02, -.02]], .011, .005, { ...M, bone: 4 });
+    S.group({ k: .015, bone: 3, col: K }); S.ell([0, H[1] + r * .42, H[2] - r * .2], [r * .86, r * .74, r * .93]); S.group({ k: .006, bone: 3, col: R }); S.tor([0, H[1] + r * .52, H[2] - r * .08], r * .9, .018, { rot: [.18, 0, 0] }); S.group({ k: .001, bone: 3, col: W }); for (let i = 0; i < 9; i++) { const q = i / 9 * 6.283; S.ell([Math.sin(q) * r * .96, H[1] + r * .52 - Math.cos(q) * .02, H[2] - r * .08 + Math.cos(q) * r * .96], [.011, .021, .011]); } S.group({ k: .01, bone: 3, col: R }); S.curve([[0, H[1] + r * .66, H[2] - r * .98], [0, H[1] + r * .95, H[2] - r * 1.5], [0, H[1] + r * .5, H[2] - r * 1.95]], .014, .009);
+    brow(K); fists(S.group(), J, W, 1.12); feet(S, J, skin); S.group({ k: .01, col: W }); S.cone([J[12][0], J[12][1] + .045, -.006], .045, .044, .042, .006, { ...M, bone: 11 });
+  } else {
+    const skin = 0x4d443c, D = 0x1d1916; body(S, J, { c: skin, skin, top: skin, arm: skin, fore: skin, leg: W, shin: W, m: 1, waist: .92 }); muscles(S, J, 1, D); head(S, H, r, skin, { eye: 0xefe8d8, iris: K, lip: 0x3a2a24 });
+    S.group({ k: .03, col: W }); S.cone([0, hy - .02, 0], .09, .15, .118, .012, { bone: 0 }); legs(W, .1, .125, .12, .15, .185); S.group({ k: .008, col: 0x2a2a30 }); S.box([J[10][0] + .118, J[10][1] - .2, 0], [.008, .2, .014], .005, { ...M, bone: 10, rot: [0, 0, .06] }); S.box([J[10][0] + .137, J[11][1] - .19, -.005], [.008, .17, .014], .005, { ...M, bone: 11, rot: [0, 0, .08] });
+    belt(R, .018, .118); S.group({ k: .006, bone: 5, col: R }); S.tor(lerp3(b, w, .88), .038, .011, { ...M, rot: arm }); S.group({ k: .006, bone: 2, col: W }); for (let i = 0; i < 13; i++) { const q = (i / 12 - .5) * 3.3; S.ell([Math.sin(q) * .085, sy + .05 - Math.max(0, Math.cos(q)) * .1, Math.cos(q) * .095 + .025], [.009, .009, .009]); }
+    S.group({ k: .02, bone: 3, col: K }); S.ell([0, H[1] + r * .45, H[2] - r * .25], [r * .9, r * .74, r * .92]);
+    for (let i = 0; i < 17; i++) { const q = (i / 16 - .5) * 4.5, s = Math.sin(q), c = -Math.cos(q), l = 1.7 + (i * 7 % 5) * .16; S.curve([[s * r * .5, H[1] + r * 1.05, H[2] + c * r * .45], [s * r * 1.12, H[1] + r * .8, H[2] + c * r * 1.05], [s * r * 1.35, H[1] - r * .3, H[2] + c * r * 1.3], [s * r * 1.25, H[1] + r * .7 - r * l, H[2] + c * r * 1.35]], r * .17, r * .1); }
+    brow(K, .01); openHand(S.group(), J, skin, 'palm'); feet(S, J, skin);
+  }
+  return meshSmooth(S, .0145);
+}
+
 // Jobs, runnable on any thread.
 function runJob(j) {
+  if (j.k === 'dojo') return buildFighter(j.t);
   if (j.k === 'hero') return buildHero(j.w);
   if (j.k === 'dragon') {
     const h = j.part ? .044 : .088;
