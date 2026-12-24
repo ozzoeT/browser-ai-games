@@ -250,10 +250,10 @@ function finish(w) {
 }
 function startRound() {
   FX.clear(); GAME.later = []; GAME.clock = 60; GAME.slow = GAME.stop = 0; const x = innerHeight > innerWidth ? 1.6 : 2.5; F[0].reset(-x); F[1].reset(x); F.forEach(f => { f.go('pose', f.C.intro); f.rig.cur.set(f.C.intro.keys[0][1]); f.cpu = f.side || GAME.watch; if (!f.side && GAME.ladder) { if (f.keep) f.hp = f.shown = Math.min(f.max, f.keep); f.ki = f.keepKi; } }); DUEL.round(); GAME.state = 'intro'; screen(''); camSnap = 1; bare(0);
-  GAME.ladder ? banner('Fight ' + (GAME.ladder.n + 1), GAME.ladder.boss ? 'Your own shadow' : F[1].S.name, 1.6) : banner('Round ' + 'III'.slice(0, GAME.round), `HIC ${F[0].S.word} ET ${F[1].S.word} PUGNANT`, 1.5); after(1.35, () => { F.forEach(f => f.go('idle')); }); after(1.75, () => { banner('Fight', '', .8); AUDIO.s('slam', .7); GAME.state = 'fight'; });
+  GAME.ladder ? banner('Fight ' + (GAME.ladder.n + 1), GAME.ladder.boss ? 'Your own shadow' : F[1].S.name, 1.6) : banner('Round ' + 'III'.slice(0, GAME.round), GAME.round > 1 && !GAME.watch ? DUEL.tip() : `HIC ${F[0].S.word} ET ${F[1].S.word} PUGNANT`, 1.5); after(1.35, () => { F.forEach(f => f.go('idle')); }); after(1.75, () => { banner('Fight', '', .8); AUDIO.s('slam', .7); GAME.state = 'fight'; });
 }
 function startMatch() { AUDIO.start(); AUDIO.s('ui'); GAME.wins = [0, 0]; GAME.round = 1; F.forEach(f => { f.wear(GAME.pick[f.side]); f.ki = 0; f.full = 0; f.stats = { combo: 0, parry: 0, evade: 0, hits: 0 }; $('n' + f.side).textContent = f.S.name; $('g' + f.side).style.backgroundImage = `url(${CREST[f.id]})`; }); put('w', '0,0!', () => { $('w0').innerHTML = $('w1').innerHTML = '<i></i><i></i>'; }); INKS.clear(); movesList(); startRound(); }
-function endMatch(w) {
+function endMatch(w) { $('again').textContent = 'Rematch';
   if (GAME.ladder) return DUEL.result(w); if (w === F[0]) DUEL.won();
   GAME.state = 'end'; const me = F[0], won = w === me; F.forEach(f => { if (f.state !== 'lie') f.go('pose', f === w ? f.C.win : f.C.intro); }); AUDIO.s(won || GAME.watch ? 'win' : 'die'); $('etitle').textContent = GAME.watch ? w.S.name + ' wins' : won ? 'Victory' : 'Defeat'; $('esub').textContent = `${w.S.name} ${GAME.wins[w.side]}–${GAME.wins[1 - w.side]} ${w.foe.S.name}. From ${w.S.from}.`;
   const r = (n, k) => `<tr><td>${me.stats[k]}</td><th>${n}</th><td>${F[1].stats[k]}</td></tr>`; $('stats').innerHTML = r('Hits landed', 'hits') + r('Longest combo', 'combo') + r('Parries', 'parry') + r('Evades', 'evade'); $('next').style.display = GAME.watch ? 'none' : ''; screen('end');

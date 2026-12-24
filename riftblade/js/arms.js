@@ -111,14 +111,14 @@ const HAIL = { p: [0, -.02, 0], r: [-.05, -.35, 0], c: [-.08, 0, 0], h: [-.15, 0
 const WARRIORS = {
   norman: {
     name: 'Norman knight', word: 'NORMANNUS', cry: 'DEX AIE', from: 'Sicily and Normandy, 1130', tag: 'Kite shield and arming sword', acc: PIG.red, shape: 'kite', weapon: 'sword', shield: ['kite', .27, .52, .062],
-    trait: 'The long shield holds: guarding costs a third less.', sp: 2.3, dmg: 1.17, hp: 100, ev: .3, steady: .66, b: { ...SHIELD, R: [-.5, .18, .18], W: [-.02, .85, .4] }, sway: .9, guard: SHUT, intro: VOWS, win: HAIL, evade: HOP(.4),
+    trait: 'The long shield holds: guarding costs a third less.', sp: 2.3, dmg: 1.19, hp: 100, ev: .3, steady: .66, b: { ...SHIELD, R: [-.5, .18, .18], W: [-.02, .85, .4] }, sway: .9, guard: SHUT, intro: VOWS, win: HAIL, evade: HOP(.4),
     P: [blow('Taillant', HAND, 'down', .17, .46, 7), blow('Revers', HAND, 'back', .17, .46, 8), blow('Estoc', HAND, 'thrust', .25, .66, 13, { big: 1 })],
     K: [blow('Shield boss', HAND, 'bash', .2, .56, 9), blow('Helm splitter', HAND, 'down', .34, .82, 15, { big: 1 })],
     S: string('Through the walls of Babylon', HAND, [['bash', .5, 6], ['side', .76, 6], ['back', .98, 6], ['down', 1.34, 15]], 1.8, { step: 3.4 })
   },
   varangian: {
     name: 'Varangian guard', word: 'VARANGUS', cry: 'FRAM FRAM', from: 'Constantinople, 1122', tag: 'Two-handed Danish axe', acc: PIG.blue, shape: 'round', weapon: 'daneaxe', two: .44, back: ['round', .33, .33, .075],
-    trait: 'Lamellar and mail take 8% less, and the axe bites through a guard.', sp: 1.95, dmg: .8, hp: 100, ev: .28, armor: .92, chip: .42, b: { p: [0, -.12, 0], r: [.06, -.5, 0], c: [.05, 0, 0], R: [-.5, -.5, .12], W: [.14, .62, .76], g: 1, rf: [-.16, 0, -.36], lf: [.12, 0, .34] }, sway: 1.1, guard: { p: [0, -.2, -.08], r: [.0, -.4, 0], R: [-.55, .05, .5], W: [.8, .55, .12], g: 1 },
+    trait: 'Lamellar and mail take 8% less, and the axe bites through a guard.', sp: 1.95, dmg: .74, hp: 100, ev: .28, armor: .92, chip: .42, b: { p: [0, -.12, 0], r: [.06, -.5, 0], c: [.05, 0, 0], R: [-.5, -.5, .12], W: [.14, .62, .76], g: 1, rf: [-.16, 0, -.36], lf: [.12, 0, .34] }, sway: 1.1, guard: { p: [0, -.2, -.08], r: [.0, -.4, 0], R: [-.55, .05, .5], W: [.8, .55, .12], g: 1 },
     intro: { p: [0, -.02, 0], r: [0, -.1, 0], R: [-.02, -.2, .48], W: [0, 1, .02], g: 1, rf: [-.12, 0, 0], lf: [.12, 0, 0] }, win: { p: [0, -.03, 0], r: [-.08, -.3, 0], c: [-.1, 0, 0], h: [-.2, 0, 0], R: [-.2, .8, .2], W: [.25, .95, .1], g: 1, rf: [-.2, 0, -.1], lf: [.18, 0, .12] }, evade: HOP(.44),
     P: [blow('Shaft and shoulder', POLE, 'butt', .17, .46, 6), blow('Reaping cut', POLE, 'side', .23, .58, 9), blow('Backswing', POLE, 'back', .3, .74, 14, { big: 1 })],
     K: [blow('Shin hewer', POLE, 'low', .27, .68, 11, { slow: 1.6 }), blow('Shield breaker', POLE, 'down', .4, .95, 18, { big: 1 })],
@@ -126,14 +126,14 @@ const WARRIORS = {
   },
   saxon: {
     name: 'Saxon spearman', word: 'SAXO', cry: 'UT UT UT', from: 'Yorkshire levy, 1138', tag: 'Long spear, round shield', acc: PIG.red, shape: 'round', weapon: 'spear', shield: ['round', .3, .3, .08],
-    trait: 'Longest reach. Meeting an attack with the point deals 30% more.', sp: 2.35, dmg: 1.25, hp: 100, ev: .32, stop: 1.3, b: { ...SHIELD, L: [.16, -.25, .55], R: [-.42, .02, .02], W: [.1, .1, 1] }, sway: .8, guard: { ...SHUT, R: [-.45, .12, .0], W: [.08, .25, 1] }, intro: { ...VOWS, R: [-.42, -.2, .3], W: [0, 1, .03] }, win: HAIL, evade: HOP(.38),
+    trait: 'Longest reach. Meeting an attack with the point deals 30% more.', sp: 2.35, dmg: 1.33, hp: 100, ev: .32, stop: 1.3, b: { ...SHIELD, L: [.16, -.25, .55], R: [-.42, .02, .02], W: [.1, .1, 1] }, sway: .8, guard: { ...SHUT, R: [-.45, .12, .0], W: [.08, .25, 1] }, intro: { ...VOWS, R: [-.42, -.2, .3], W: [0, 1, .03] }, win: HAIL, evade: HOP(.38),
     P: [blow('High thrust', HAND, 'thrust', .16, .44, 6), blow('Second thrust', HAND, 'thrust', .15, .44, 7), blow('Long thrust', HAND, 'thrust', .26, .68, 13, { big: 1 })],
     K: [blow('Low thrust', HAND, 'thrust', .22, .58, 9, { slow: 1.4 }), blow('Rim and shove', HAND, 'bash', .25, .7, 13, { big: 1 })],
     S: string('The hedge of the Standard', HAND, [['thrust', .5, 5], ['thrust', .7, 5], ['thrust', .9, 5], ['thrust', 1.36, 17]], 1.8, { step: 3 })
   },
   castilian: {
     name: 'Castilian knight', word: 'CASTELLANUS', cry: 'SANTIAGO', from: 'Toledo, 1177', tag: 'Sword and heraldic shield', acc: PIG.gold, shape: 'flat', weapon: 'sword', shield: ['flat', .25, .43, 0],
-    trait: 'Wide parry window, and the answer to a parry deals 40% more.', sp: 2.35, dmg: .95, hp: 100, ev: .34, parry: .21, riposte: 1.4, b: { ...SHIELD, L: [.16, -.3, .55], R: [-.4, -.35, .32], W: [.1, .42, .9] }, sway: 1, guard: { ...SHUT, R: [-.5, -.2, .2], W: [.1, .4, .9] }, intro: VOWS, win: { ...HAIL, L: [.5, .3, .4] }, evade: HOP(.38),
+    trait: 'Wide parry window, and the answer to a parry deals 40% more.', sp: 2.35, dmg: .91, hp: 100, ev: .34, parry: .21, riposte: 1.4, b: { ...SHIELD, L: [.16, -.3, .55], R: [-.4, -.35, .32], W: [.1, .42, .9] }, sway: 1, guard: { ...SHUT, R: [-.5, -.2, .2], W: [.1, .4, .9] }, intro: VOWS, win: { ...HAIL, L: [.5, .3, .4] }, evade: HOP(.38),
     P: [blow('Tajo', HAND, 'side', .16, .44, 7), blow('Mandoble', HAND, 'up', .17, .46, 8), blow('Estocada', HAND, 'thrust', .24, .64, 13, { big: 1 })],
     K: [blow('Low cut', HAND, 'low', .22, .58, 9, { slow: 1.4 }), blow('Turning cut', HAND, 'side', .42, .92, 15, { big: 1, rt: [[0, 0, 0, 0, 0], [.1, 0, 0, 0, 0], [.4, 0, 0, -6.283, 0]] })],
     S: string('The road to Cuenca', HAND, [['side', .5, 6], ['back', .72, 6], ['up', .94, 6], ['thrust', 1.3, 15]], 1.75, { step: 3.6 })
@@ -147,7 +147,7 @@ const WARRIORS = {
   },
   lombard: {
     name: 'Lombard militiaman', word: 'LANGOBARDUS', cry: 'CARROCCIO', from: 'Legnano, 1176', tag: 'Bill hook of the communes', acc: PIG.red, shape: 'flat', weapon: 'bill', two: .5,
-    trait: 'Hooks drag the rival back into reach; the sweep takes the legs.', sp: 2.25, dmg: 1.4, hp: 100, ev: .34, b: { p: [0, -.14, 0], r: [.04, -.5, 0], c: [.04, 0, 0], R: [-.5, -.42, .08], W: [.16, .3, .95], g: 1, rf: [-.15, 0, -.38], lf: [.1, 0, .36] }, sway: .9, guard: { p: [0, -.22, -.08], r: [.0, -.4, 0], R: [-.5, -.1, .5], W: [.62, .78, .12], g: 1 },
+    trait: 'Hooks drag the rival back into reach; the sweep takes the legs.', sp: 2.25, dmg: 1.45, hp: 100, ev: .34, b: { p: [0, -.14, 0], r: [.04, -.5, 0], c: [.04, 0, 0], R: [-.5, -.42, .08], W: [.16, .3, .95], g: 1, rf: [-.15, 0, -.38], lf: [.1, 0, .36] }, sway: .9, guard: { p: [0, -.22, -.08], r: [.0, -.4, 0], R: [-.5, -.1, .5], W: [.62, .78, .12], g: 1 },
     intro: { p: [0, -.02, 0], r: [0, -.1, 0], R: [-.3, -.35, .4], W: [0, 1, .02], g: 1, rf: [-.08, 0, 0], lf: [.08, 0, 0] }, win: { p: [0, -.02, 0], r: [-.06, -.3, 0], c: [-.08, 0, 0], h: [-.2, 0, 0], R: [-.3, .45, .3], W: [-.05, 1, .1], g: 1, rf: [-.16, 0, -.08], lf: [.14, 0, .1] }, evade: HOP(.4),
     P: [blow('Point', POLE, 'thrust', .18, .48, 6), blow('Hook and haul', POLE, 'side', .23, .56, 7, { pull: 1 }), blow('Falling bill', POLE, 'down', .3, .76, 14, { big: 1 })],
     K: [blow('Butt spike', POLE, 'butt', .18, .5, 8), blow('Leg reaper', POLE, 'low', .34, .84, 13, { big: 1, trip: 1 })],
@@ -155,7 +155,7 @@ const WARRIORS = {
   },
   saracen: {
     name: 'Ayyubid horseman', word: 'SARACENUS', cry: 'NASR', from: 'Damascus, 1187', tag: 'Sabre and small round shield', acc: PIG.green, shape: 'round', weapon: 'sabre', shield: ['round', .215, .215, .06],
-    trait: 'Long evade; each evaded blow fills the signature twice as fast.', sp: 2.65, dmg: 1.02, hp: 100, ev: .46, swift: 2, b: { p: [0, -.12, 0], r: [.03, -.5, 0], c: [.03, 0, 0], L: [.12, -.1, .72], N: [-.66, .05, .75], R: [-.45, .5, .02], W: [.25, .5, .8], rf: [-.12, 0, -.36, .1], lf: [.06, 0, .32] }, sway: .7, guard: { ...SHUT, L: [.0, .08, .78], R: [-.5, .4, .05], W: [.3, .5, .8] }, intro: { ...VOWS, R: [-.2, -.2, .4], W: [.7, .7, 0] }, win: HAIL,
+    trait: 'Long evade; each evaded blow fills the signature twice as fast.', sp: 2.65, dmg: .99, hp: 100, ev: .46, swift: 2, b: { p: [0, -.12, 0], r: [.03, -.5, 0], c: [.03, 0, 0], L: [.12, -.1, .72], N: [-.66, .05, .75], R: [-.45, .5, .02], W: [.25, .5, .8], rf: [-.12, 0, -.36, .1], lf: [.06, 0, .32] }, sway: .7, guard: { ...SHUT, L: [.0, .08, .78], R: [-.5, .4, .05], W: [.3, .5, .8] }, intro: { ...VOWS, R: [-.2, -.2, .4], W: [.7, .7, 0] }, win: HAIL,
     evade: { d: .5, rt: [[0, 0, 0, 0, 0], [.4, 0, 0, -6.283, 0]], k: [[0, {}], [.2, { p: [0, -.24, 0], r: [.05, -.1, 0], R: [-.9, -.1, .2], W: [-.9, .1, .2], L: [.8, -.1, .2], rf: [-.12, .04, .08], lf: [.12, 0, -.08] }], [.5, {}]] },
     P: [blow('Crescent', HAND, 'side', .13, .38, 6), blow('Returning moon', HAND, 'back', .14, .38, 7), blow('Rising cut', HAND, 'up', .21, .58, 12, { big: 1 })],
     K: [blow('Low crescent', HAND, 'low', .19, .52, 8, { slow: 1.4 }), blow('Whirling cut', HAND, 'side', .36, .8, 14, { big: 1, rt: [[0, 0, 0, 0, 0], [.06, 0, 0, 0, 0], [.34, 0, 0, -6.283, 0]] })],
@@ -163,7 +163,7 @@ const WARRIORS = {
   },
   almogavar: {
     name: 'Almogavar', word: 'ALMOGAVER', cry: 'DESPERTA\nFERRO', from: 'Aragon and the frontier, 1190', tag: 'Broad knife and short javelin', acc: PIG.gold, shape: 'flat', weapon: 'coltell', off: 'azcona',
-    trait: 'No armour, no weight: fastest on foot, and combos fade less.', sp: 2.85, dmg: .8, hp: 100, ev: .42, fade: .94, b: { p: [0, -.24, 0], r: [.16, -.35, 0], c: [.1, 0, 0], L: [.18, -.2, .62], N: [-.02, .12, 1], R: [-.45, -.15, .3], W: [.0, .5, .85], rf: [-.18, .02, -.42, .2], lf: [.12, 0, .36] }, sway: .55, guard: { p: [0, -.32, -.1], r: [.12, -.4, 0], R: [-.12, .02, .55], W: [.55, .8, .1], L: [.14, -.02, .55], N: [-.6, .8, .1] },
+    trait: 'No armour, no weight: fastest on foot, and combos fade less.', sp: 2.85, dmg: .83, hp: 100, ev: .42, fade: .94, b: { p: [0, -.24, 0], r: [.16, -.35, 0], c: [.1, 0, 0], L: [.18, -.2, .62], N: [-.02, .12, 1], R: [-.45, -.15, .3], W: [.0, .5, .85], rf: [-.18, .02, -.42, .2], lf: [.12, 0, .36] }, sway: .55, guard: { p: [0, -.32, -.1], r: [.12, -.4, 0], R: [-.12, .02, .55], W: [.55, .8, .1], L: [.14, -.02, .55], N: [-.6, .8, .1] },
     intro: { p: [0, -.34, .02], r: [.45, -.2, 0], c: [.25, 0, 0], h: [-.2, 0, 0], R: [-.22, -.85, .5], W: [.1, -.55, .8], L: [.22, -.8, .5], N: [-.1, -.55, .8], rf: [-.16, 0, -.25], lf: [.14, 0, .3] }, win: { p: [0, -.06, 0], r: [-.1, -.3, 0], c: [-.15, 0, 0], h: [-.25, 0, 0], R: [-.55, .75, .2], W: [-.3, 1, .1], L: [.55, .75, .25], N: [.3, 1, .1], rf: [-.2, 0, -.1], lf: [.2, 0, .12] }, evade: { d: .5, rt: [[0, 0, 0, 0, 0], [.08, 0, 0, 0, 0], [.42, 6.283, 0, 0, 0]], k: [[0, {}], [.14, { p: [0, -.45, .05], r: [.7, 0, 0], c: [.5, 0, 0], h: [.6, 0, 0], R: [-.3, -.5, .5], L: [.3, -.5, .5], rf: [-.1, .4, .2, .4], lf: [.1, .4, .25, .3] }], [.32, { p: [0, -.45, .05], r: [.7, 0, 0], c: [.5, 0, 0], h: [.6, 0, 0], R: [-.3, -.5, .5], L: [.3, -.5, .5], rf: [-.1, .4, .2, .4], lf: [.1, .4, .25, .3] }], [.5, {}]] },
     P: [blow('Knife', PAIR, 'side', .12, .34, 5), blow('Azcona', PAIR, 'left', .13, .36, 7), blow('Butcher cut', PAIR, 'down', .22, .56, 13, { big: 1 })],
     K: [blow('Hamstring', PAIR, 'low', .18, .48, 8, { slow: 2 }), blow('Mountain kick', PAIR, 'kick', .24, .62, 13, { big: 1 })],
