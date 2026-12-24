@@ -63,7 +63,7 @@ varying vec3 vC, vN, vW; varying vec4 vF;
 varying vec3 vR, vRn;
 #endif
 uniform sampler2DShadow tSh; uniform mat4 uShM, uRefM; uniform sampler2D tRef; uniform vec4 uPt[4]; uniform vec3 uPc[4]; uniform vec3 uAccW;
-uniform vec3 uTint; uniform float uDyn, uFlash, uGhost, uId, uDis, uRim, uAng;
+uniform vec3 uTint; uniform float uDyn, uFlash, uGhost, uId, uDis, uRim, uAng, uDark;
 uniform vec3 uFog; uniform float uFogK;
 float shadow(vec3 w, vec3 n){
   vec3 s = (uShM * vec4(w + n * .05, 1.)).xyz; if (abs(s.x - .5) > .49 || abs(s.y - .5) > .49 || s.z > 1.) return 1.;
@@ -85,8 +85,9 @@ void main(){
   if (uDis > 0.) { float q = fb(vW.xy * 14. + vW.z * 9.); if (q < uDis * .75 + .12) discard; if (q < uDis * .75 + .17) { em = 2.5; C = uAccW; } }
   float gh = 0.;
   if (uGhost > .01) { // out of phase: scanned, half there
-    float l = sin(vW.y * 34. - uT * 9.) * .5 + .5, g = h21(floor(fc * .5)); if (g < uGhost * (.42 + .4 * l)) discard; gh = uGhost;
+    float l = sin(vW.y * 34. - uT * 9.) * .5 + .5, g = h21(floor(fc * .5)); if (g < uGhost * (.42 + .4 * l)) discard; gh = min(uGhost, 1.);
   }
+  if (uDark > 0.) C *= 1. - .86 * uDark;
   float sh = shadow(vW, N), ndl = dot(N, uSun), dist = length(uEye - vW), fr = pow(1. - clamp(dot(N, V), 0., 1.), 3.);
   vec3 H = normalize(uSun + V); vec3 pl = vec3(0.);
   for (int i = 0; i < 4; i++) { vec3 d = uPt[i].xyz - vW; float q = max(0., 1. - length(d) / uPt[i].w); pl += uPc[i] * q * q * (.35 + .65 * clamp(dot(N, normalize(d + .001)), 0., 1.)); }
@@ -99,6 +100,7 @@ void main(){
 #else
     float a = atan(vW.x, vW.z), w = .8 + .5 * sin(a * .5 + .8), q = (R - 13.6 - sin(a * 2.) * .15) / w, dry = n1(vec2(a * 9., q * 46.)); 
     float ring = smoothstep(1., .8, abs(q)) * smoothstep(.12, .42, dry + .62 - .38 * smoothstep(-1., 3.1, a)); C = mix(C, vec3(.035), ring * .92);
+    { float rk = R < 5.2 ? R * 2.6 : vW.z * 2.6 + .25 * sin(vW.x * .5); float fw = fwidth(rk) + .0001; rk = abs(fract(rk) - .5) * 2.; C *= 1. - .42 * smoothstep(.55, .9, rk + (dry - .5) * .5) * smoothstep(.55, .2, fw) * smoothstep(13., 11.8, R) * smoothstep(1.2, 2., R); }
     if (R > 15.) C *= 1. - .3 * smoothstep(.52, .7, fb(vW.xz * 2.7 + 9.)) * smoothstep(50., 25., R);
 #endif
   }
@@ -204,6 +206,7 @@ void main(){
 #endif
   if (uRim > 0. && WORLD != 2) o += uAccW * smoothstep(.12, .75, fr) * uRim;
   if (uAng > 0.) o = mix(o, vec3(1., .16, .05) * (WORLD == 1 ? 2. : 1.), uAng * (.25 + .6 * fr));
+  if (uDark > 0.) o += uTint * (WORLD == 1 ? 1.4 : WORLD == 0 ? 1.9 : .75) * smoothstep(.10, .7, fr) * uDark * (.7 + .3 * sin(uT * 9. + vW.y * 7.));
   if (gh > 0.) o = mix(o, uTint * (WORLD == 1 ? 1.5 : 1.) * (.25 + 1.1 * fr + .25 * lum(C)), gh * .8);
   if (uFlash > 0.) o = mix(o, WORLD == 1 ? vec3(.75, .95, 1.) * (.35 + fr) : WORLD == 2 ? vec3(1.2, 1., .55) : vec3(1.15), uFlash * (WORLD == 2 ? .5 : .85));
   float fg = 1. - exp(-pow(dist * uFogK, 1.6)); o = mix(o, uFog, fg * step(kind, 9.));
@@ -277,25 +280,25 @@ void main(){ float a = l(vec2(-1.5, -1.5)), b = l(vec2(0., -1.5)), c = l(vec2(1.
 const POST = `
 ${GL_COMMON}
 varying vec2 vUv; uniform sampler2D tC, tD, tB, tB2, tF; uniform mat4 uInv; uniform vec4 uNF;
-uniform int uMode; uniform vec4 uM; uniform vec4 uM2; uniform vec3 uAccP; uniform float uHurt, uZoom, uSlow, uQ;
+uniform int uMode; uniform vec4 uM; uniform vec4 uM2; uniform vec3 uAccP; uniform float uHurt, uZoom, uSlow, uQ, uImp; uniform vec4 uShk[3], uHaze; uniform vec2 uImC; uniform vec4 uMood;
 float lz(vec2 u){ float d = texture2D(tD, u).x; return uNF.x * uNF.y / (uNF.y - d * (uNF.y - uNF.x)); }
 // Ink line where depth bends or the object changes.
 float edge(vec2 u, float r){
-  vec2 p = r / uRes; float z = lz(u), i = texture2D(tC, u).a, e = 0.; if (z > 160.) z = 160.;
-  for (int k = 0; k < 4; k++) { vec2 o = k == 0 ? vec2(1., 0.) : k == 1 ? vec2(0., 1.) : k == 2 ? vec2(.7, .7) : vec2(.7, -.7); float a = min(lz(u + o * p), 160.), b = min(lz(u - o * p), 160.); e = max(e, smoothstep(.02 + z * .0008, .06 + z * .0016, abs(a + b - 2. * z) / z));
+  vec2 p = r / uRes; float z = lz(u), i = texture2D(tC, u).a, e = 0., fi = 1. - step(.99, i); if (z > 160.) z = 160.;
+  for (int k = 0; k < 4; k++) { vec2 o = k == 0 ? vec2(1., 0.) : k == 1 ? vec2(0., 1.) : k == 2 ? vec2(.7, .7) : vec2(.7, -.7); float a = min(lz(u + o * p), 160.), b = min(lz(u - o * p), 160.); e = max(e, fi * smoothstep(.02 + z * .0008, .06 + z * .0016, abs(a + b - 2. * z) / z));
     float ia = texture2D(tC, u + o * p).a, ib = texture2D(tC, u - o * p).a; e = max(e, step(.012, abs(ia - i) + abs(ib - i)) * .8);
 #ifdef VELLUM
     if (abs(i - .0654) + abs(ia - .0654) + abs(ib - .0654) < .015) e = 0.; // open ground seen edge-on is not an outline
 #endif
   }
-  return e * smoothstep(110., 34., z);
+  return e * max(1. - fi, smoothstep(110., 34., z));
 }
 // Comic pen: heavy brush on silhouettes, fine nib where colours meet.
 float pen(vec2 u, float wb, float wf){
-  vec2 pb = wb / uRes, pf = wf / uRes; float z = min(lz(u), 160.), i = texture2D(tC, u).a, e = 0.;
-  for (int k = 0; k < 4; k++) { vec2 o = k == 0 ? vec2(1., 0.) : k == 1 ? vec2(0., 1.) : k == 2 ? vec2(.7, .7) : vec2(.7, -.7); float a = min(lz(u + o * pb), 160.), b = min(lz(u - o * pb), 160.); e = max(e, smoothstep(.02 + z * .0008, .06 + z * .0016, abs(a + b - 2. * z) / z));
+  vec2 pb = wb / uRes, pf = wf / uRes; float z = min(lz(u), 160.), i = texture2D(tC, u).a, e = 0., fi = 1. - step(.99, i);
+  for (int k = 0; k < 4; k++) { vec2 o = k == 0 ? vec2(1., 0.) : k == 1 ? vec2(0., 1.) : k == 2 ? vec2(.7, .7) : vec2(.7, -.7); float a = min(lz(u + o * pb), 160.), b = min(lz(u - o * pb), 160.); e = max(e, fi * smoothstep(.02 + z * .0008, .06 + z * .0016, abs(a + b - 2. * z) / z));
     float ia = texture2D(tC, u + o * pf).a, ib = texture2D(tC, u - o * pf).a; e = max(e, step(.012, abs(ia - i) + abs(ib - i)) * .85); }
-  return e * smoothstep(120., 40., z);
+  return e * max(1. - fi, smoothstep(120., 40., z));
 }
 vec3 aces(vec3 x){ return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
 vec3 srgb(vec3 c){ return pow(clamp(c, 0., 1.), vec3(1. / 2.2)); }
@@ -335,6 +338,14 @@ vec3 style(vec2 uv){
     o = mix(o, vec3(.13, .26, .56) * (.78 + .5 * g) * tone * 1.1, bu * k); o = mix(o, vec3(.17, .42, .27) * (.8 + .45 * g) * tone * 1.1, gn * k);
     float leaf = .5 + .5 * sin(q.x * .013 + q.y * .021 + n1(q * .03) * 5.); o = mix(o, vec3(.86, .62, .16) * (.8 + .22 * g + .26 * leaf * leaf * leaf) * tone, gd * k); float hh = clamp(ink - .35, 0., 1.) * .6; o *= 1. - hh * max(bu, max(gn, max(gd, rd))) * (1. - e); }
 #endif
+  if (uMood.x + uMood.y + uMood.z + uMood.w > .01) { // time of day and weather, washed over the finished page
+    float zz = lz(uv), far = smoothstep(6., 26., zz), red = rd * (1. - e), fire = step(.99, c.a); vec3 k = o; zz *= 1. - fire;
+    vec3 nt = o * mix(vec3(.62, .70, .90), mix(vec3(.30, .37, .60), vec3(.17, .22, .42), uv.y), far); nt = mix(nt, o * vec3(1.05, .62, .5), red * (1. - far) * .8); nt = mix(nt, vec3(.93, .94, .88) * (.86 + .2 * g), red * step(140., zz) * step(.5, uv.y + .12)); { vec2 sc = floor(q / 7.); float st = step(.9965, h21(sc)) * step(140., zz) * step(.62, uv.y); nt += st * smoothstep(3., 1., length(fract(q / 7.) * 7. - 3.5)) * (.35 + .35 * sin(uT * 2. + h21(sc + 3.) * 30.)); } nt = mix(nt, o * vec3(1.2, .95, .9), fire); k = mix(k, nt, uMood.x);
+    k = mix(k, o * mix(vec3(1.08, .80, .58), vec3(.78, .56, .66), smoothstep(.1, .95, uv.y + (g - .5) * .2)) * mix(1.06, 1., far), uMood.y * mix(.55, 1., far));
+    if (uMood.z > .01) { vec3 w = o * mix(vec3(.90, .93, .96), vec3(.66, .73, .78), far); float rn = 0.; for (int i = 0; i < 3; i++) { float f = float(i); vec2 r = vec2(q.x + q.y * .16, q.y) / vec2(11. + f * 9., 130. + f * 90.); r.y += uT * (6.4 - f * 1.3); float h = h21(vec2(floor(r.x), f)); r.y += h * 9.; float on = step(.72, h21(vec2(floor(r.x), floor(r.y) + f))); rn += on * smoothstep(.10, .0, abs(fract(r.x) - .5) - .02) * smoothstep(0., .4, fract(r.y)) * smoothstep(.75, .4, fract(r.y)) * (.16 + .1 * f); } w = mix(w, w * .35, min(rn, .6)); k = mix(k, w, uMood.z); }
+    if (uMood.w > .01) { vec3 w = k * mix(vec3(.95, .98, 1.02), vec3(.74, .80, .88), far); float fl = 0.; for (int i = 0; i < 4; i++) { float f = float(i), s = 34. + f * 26.; vec2 r = (q + vec2(sin(uT * .7 + q.y * .006 + f) * 26. + uT * (12. + f * 9.), uT * (46. + f * 34.))) / s, c = floor(r); vec2 h = vec2(h21(c + f * 7.), h21(c + 31. + f)); fl = max(fl, step(.45, h21(c + 77.)) * smoothstep(.10 + .05 * h.x, .05, length(fract(r) - .2 - .6 * h))); } w = mix(w, vec3(.985, .985, .97), fl); k = mix(k, w, uMood.w); }
+    o = k;
+  }
   o *= 1. - .34 * smoothstep(.42, .85, vg + (g - .5) * .12); return o;
 #elif WORLD == 1
   vec2 d = (uv - .5) * (.0022 + .004 * dot(uv - .5, uv - .5) + uHurt * .012); vec3 c = fxaa(uv); c.r = texture2D(tC, uv + d).r * .7 + c.r * .3; c.b = texture2D(tC, uv - d).b * .7 + c.b * .3; vec3 st = vec3(0.); for (int i = 1; i < 5; i++) { float k = float(i) * .018; st += (texture2D(tB2, uv + vec2(k, 0.)).rgb + texture2D(tB2, uv - vec2(k, 0.)).rgb) * (.16 / float(i)); } c += texture2D(tB, uv).rgb * .42 + texture2D(tB2, uv).rgb * .34 + st * vec3(.5, .75, 1.1);
@@ -364,7 +375,18 @@ void main(){
     vec2 p = (uv - uM.zw) * vec2(uRes.x / uRes.y, 1.); float a = fract((atan(p.y, p.x) + uM.y) / 6.28318) * 5. - uM.x; if (a < 0. || a > 1.) discard; float s = min(a, 1. - a) * length(p) * 1.25; wl = smoothstep(.0085, .004, s);
   }
   if (uZoom > 0.) { vec2 d = uv - .5; uv = .5 + d * (1. - uZoom * .06 * (1. - dot(d, d))); }
-  vec3 c = style(uv);
+  vec2 asp = vec2(uRes.x / uRes.y, 1.);
+  for (int i = 0; i < 3; i++) if (uShk[i].w > 0.) { vec2 d = (uv - uShk[i].xy) * asp; float l = length(d), q = (l - uShk[i].z) / (.018 + uShk[i].z * .22); uv -= d / (l + 1e-4) / asp * exp(-q * q) * uShk[i].w * (1. + .5 * q); }
+  if (uHaze.w > .001) { vec2 d = (uv - uHaze.xy) * asp; float k = smoothstep(uHaze.z, 0., length(d)) * uHaze.w; uv += (vec2(n1(vec2(uv.x * 34., uv.y * 22. - uT * 9.)), n2(vec2(uv.x * 30. + 9., uv.y * 24. - uT * 11.))) - .5) * .02 * k; }
+  vec3 c = style(clamp(uv, .001, .999));
+  if (uImp > .5) { // impact frame: two tones and speed lines
+    vec2 d = (vUv - uImC) * asp; float l = length(d), g = atan(d.y, d.x), ray = n1(vec2(g * 38., floor(uT * 20.) * 7.)) * .6 + n2(vec2(g * 90., 3.)) * .4, k = lum(c); float th = .46 + (ray - .5) * 1.5 * smoothstep(.12, .75, l), m = step(th, k); float sat = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
+#if WORLD == 0
+    c = mix(vec3(.045, .04, .05), vec3(.96, .92, .83), 1. - m); if (c.r > .5 || sat > .42) c = mix(c, vec3(.82, .10, .06), step(.42, sat));
+#else
+    c = mix(vec3(.02, .015, .05), mix(vec3(1.), uAccP, step(.35, sat) * .85), m);
+#endif
+  }
   c = mix(c, c * vec3(1., .3, .25), uHurt * smoothstep(.3, .75, length(vUv - .5)) * .85); if (uSlow > 0.) { float v = smoothstep(.25, .8, length(vUv - .5)); c = mix(c, mix(c, uAccP, .5), v * uSlow * .6); }
   if (uMode == 1) c = mix(c, uAccP * (.75 + .5 * eg) + eg * eg * .55, clamp(eg * 1.1, 0., 1.)); 
   if (uMode > 1) c = mix(c, vec3(1.), wl);
@@ -388,11 +410,11 @@ const GFX = {
     this.q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.q.frustumCulled = false; this.qs = new THREE.Scene(); this.qs.add(this.q); this.qc = new THREE.Camera();
     const fs = (f, u, d) => new THREE.ShaderMaterial({ vertexShader: FSV, fragmentShader: f, uniforms: Object.assign({ tN: U.tN, uT: U.uT, uRes: U.uRes, uEye: U.uEye, uSun: U.uSun, uBeat: U.uBeat }, u), defines: d || {}, depthTest: false, depthWrite: false });
     this.blur = fs(BLUR, { tC: { value: null }, uD: { value: new THREE.Vector2() }, uTh: { value: 0 } }); this.flow = fs(FLOW, { tC: { value: null }, uPx: { value: new THREE.Vector2() } });
-    const P = this.P = { tC: { value: this.rt.texture }, tD: { value: this.rt.depthTexture }, tB: { value: null }, tB2: { value: null }, tF: { value: this.f.texture }, uInv: { value: new THREE.Matrix4() }, uNF: { value: new THREE.Vector4(.25, 400, 0, 0) }, uMode: { value: 0 }, uM: { value: new THREE.Vector4() }, uM2: { value: new THREE.Vector4() }, uAccP: { value: V3() }, uHurt: { value: 0 }, uZoom: { value: 0 }, uSlow: { value: 0 }, uQ: { value: 1 } };
+    const P = this.P = { tC: { value: this.rt.texture }, tD: { value: this.rt.depthTexture }, tB: { value: null }, tB2: { value: null }, tF: { value: this.f.texture }, uInv: { value: new THREE.Matrix4() }, uNF: { value: new THREE.Vector4(.25, 400, 0, 0) }, uMode: { value: 0 }, uM: { value: new THREE.Vector4() }, uM2: { value: new THREE.Vector4() }, uAccP: { value: V3() }, uHurt: { value: 0 }, uMood: { value: new THREE.Vector4(0, 0, 0, 0) }, uZoom: { value: 0 }, uSlow: { value: 0 }, uQ: { value: 1 }, uShk: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, uHaze: { value: new THREE.Vector4() }, uImp: { value: 0 }, uImC: { value: new THREE.Vector2(.5, .5) } };
     for (let w = 0; w < 5; w++) {
       const g = new THREE.Group(); g.visible = false; this.scene.add(g);
       const fog = { value: lin(FOG[w][0]) }, k = { value: FOG[w][1] };
-      const mk = (o = {}, dy = 0) => new THREE.ShaderMaterial(Object.assign({ vertexShader: VERT, fragmentShader: FRAG, defines: VD(w), uniforms: Object.assign({ uFog: fog, uFogK: k, uTint: { value: V3(1, 1, 1) }, uFlash: { value: 0 }, uGhost: { value: 0 }, uId: { value: 0 }, uDis: { value: 0 }, uRim: { value: 0 }, uAng: { value: 0 }, uGrow: { value: 0 }, uDyn: { value: dy } }, U) }, o));
+      const mk = (o = {}, dy = 0) => new THREE.ShaderMaterial(Object.assign({ vertexShader: VERT, fragmentShader: FRAG, defines: VD(w), uniforms: Object.assign({ uFog: fog, uFogK: k, uTint: { value: V3(1, 1, 1) }, uFlash: { value: 0 }, uGhost: { value: 0 }, uId: { value: 0 }, uDis: { value: 0 }, uRim: { value: 0 }, uAng: { value: 0 }, uDark: { value: 0 }, uGrow: { value: 0 }, uDyn: { value: dy } }, U) }, o));
       const sky = new THREE.Mesh(new THREE.SphereGeometry(300, 32, 20), new THREE.ShaderMaterial({ vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.); }', fragmentShader: SKYFRAG, defines: VD(w), uniforms: Object.assign({ uFog: fog }, U), side: THREE.BackSide, depthWrite: false })); sky.renderOrder = -5; sky.frustumCulled = false; g.add(sky);
       this.worlds.push({ g, st: mk(), dy: mk({}, 1), stD: mk({ side: THREE.DoubleSide }), dyD: mk({ side: THREE.DoubleSide }, 1), post: fs(POST, P, VD(w)), acc: lin(parseInt(ACC[w].slice(1), 16)), accS: V3(...[1, 3, 5].map(i => parseInt(ACC[w].substr(i, 2), 16) / 255)), upd: [], ground: null });
     }
@@ -408,7 +430,7 @@ const GFX = {
   mesh(w, geo, st, o = {}) {
     const W = this.worlds[w], m = o.skin ? new THREE.SkinnedMesh(geo, o.dbl ? W.dyD : W.dy) : new THREE.Mesh(geo, o.mat || (st ? (o.dbl ? W.dyD : W.dy) : o.dbl ? W.stD : W.st)); m.frustumCulled = !!o.cull; m.matrixAutoUpdate = false;
     if (o.skin) m.bind(o.skin, new THREE.Matrix4());
-    if (o.cast !== false && st) m.layers.enable(1); if (st) m.onBeforeRender = (r, s, c, g, mat) => { const u = mat.uniforms; if (!u.uFlash) return; u.uFlash.value = st.flash || 0; if (st.tint) u.uTint.value = st.tint; u.uGhost.value = w === st.world || st.world === undefined ? 0 : st.ghost === undefined ? 1 : st.ghost; u.uId.value = st.id || 0; u.uDis.value = st.dis || 0; u.uRim.value = st.rim || 0; u.uAng.value = st.ang || 0; u.uGrow.value = 0; mat.uniformsNeedUpdate = true; };
+    if (o.cast !== false && st) m.layers.enable(1); if (st) m.onBeforeRender = (r, s, c, g, mat) => { const u = mat.uniforms; if (!u.uFlash) return; u.uFlash.value = st.flash || 0; if (st.tint) u.uTint.value = st.tint; u.uGhost.value = w === st.world || st.world === undefined ? 0 : st.ghost === undefined ? 1 : st.ghost; u.uId.value = st.id || 0; u.uDis.value = st.dis || 0; u.uRim.value = st.rim || 0; u.uAng.value = st.ang || 0; u.uDark.value = st.dark || 0; u.uGrow.value = 0; mat.uniformsNeedUpdate = true; };
     W.g.add(m); return m;
   },
   pass(mat, rt) { this.q.material = mat; this.R.setRenderTarget(rt); this.R.render(this.qs, this.qc); },

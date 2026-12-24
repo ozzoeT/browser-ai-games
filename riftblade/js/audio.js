@@ -54,6 +54,11 @@ const AUDIO = {
     else if (k === 'slam') { N(26, .55, { f0: 4, ft: .1, v: .8 }); Z(.5, { ty: 'lowpass', f: 1200, f1: 90, v: .8, r: 1 }); }
     else if (k === 'die') { N(57, .35, { w: 'sawtooth', f1: .3, v: .14, lp: 2400, r: 1 }); Z(.4, { ty: 'bandpass', f: 3000, f1: 400, v: .25, r: 1 }); }
     else if (k === 'roar') { for (const d of [-20, 0, 25]) N(33, 1.5, { w: 'sawtooth', f0: 1.7, ft: .25, f1: .7, det: d, a: .08, hold: 1, vib: 60, v: .2, lp: 900, lp1: 260, q: 3, r: 1 }); Z(1.4, { ty: 'bandpass', f: 500, f1: 220, q: 1, v: .7, a: .12, r: 1 }); }
+    else if (k === 'fire') { Z(a, { ty: 'lowpass', f: 700, f1: 420, q: .7, v: .95, a: .25, r: 1 }); Z(a, { ty: 'bandpass', f: 1900, f1: 900, q: .6, v: .3, a: .3 }); N(31, a, { w: 'sawtooth', v: .16, a: .2, hold: 1, vib: 70, lp: 300 }); }
+    else if (k === 'whoof') { Z(.45, { ty: 'lowpass', f: 1800, f1: 160, v: .7 * a, a: .02, r: 1 }); N(30, .35, { f0: 3, ft: .09, v: .45 * a }); }
+    else if (k === 'inhale') { Z(1, { ty: 'bandpass', f: 250, f1: 2600, q: 2, v: .45, a: .9 }); N(40, 1, { w: 'sawtooth', f1: 2, v: .08, a: .8, lp: 700 }); }
+    else if (k === 'crack') { N(26, .7, { f0: 5, ft: .1, v: .8 }); Z(.06, { f: 3500, v: .8 }); Z(.7, { ty: 'bandpass', f: 2400, f1: 200, q: .6, v: .5, r: 1 }); }
+    else if (k === 'pick') [62, 69, 74, 81].forEach((m, i) => N(m, .5, { w: 'triangle', v: .12, r: 1 }, i * .05));
     else if (k === 'orb') N(58, .4, { f1: 2.2, w: 'triangle', v: .14, r: 1 });
     else if (k === 'deflect') { N(93, .4, { w: 'triangle', v: .16, r: 1 }); N(88, .3, { w: 'square', v: .04 }); }
     else if (k === 'ult') { [50, 57, 62, 65, 69, 74].forEach((m, i) => N(m, 1.6, { w: 'sawtooth', v: .06, lp: 500, lp1: 5000, r: 1 }, i * .05)); N(26, 1.4, { f0: 5, ft: .3, v: .6 }); }

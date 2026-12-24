@@ -1,6 +1,6 @@
 'use strict';
 // Effects: one instanced pool simulated once and drawn five different ways, plus blade ribbons, ambient life and hit lettering.
-const FXK = { SPARK: 0, PUFF: 1, STAR: 2, RING: 3, TELE: 4, LANE: 5, ORB: 6, HALO: 7, BOLT: 8 };
+const FXK = { SPARK: 0, PUFF: 1, STAR: 2, RING: 3, TELE: 4, LANE: 5, ORB: 6, HALO: 7, BOLT: 8, ARC: 9 };
 const FX_BLEND = w => w === OIL ? { blending: THREE.NormalBlending } : { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.SrcAlphaFactor, blendDst: w === NEON ? THREE.OneFactor : THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
 const FXVERT = `
 attribute vec4 iA, iB, iC, iK; varying vec2 vQ; varying vec4 vC, vK; varying float vP; varying vec3 vNn;
@@ -14,6 +14,7 @@ void main(){
   if (iC.a < .005 || (HIDE > .5 && k < 1.5)) { gl_Position = vec4(2., 2., 2., 1.); return; }
   vec2 q = position.xy; vQ = q;
   if (k > 2.5 && k < 5.5) { vec3 p = vec3(q.x, 0., q.y) * s; if (k > 4.5) p.x *= iK.w; p.xz = ro(-iK.y) * p.xz; v = viewMatrix * vec4(w + p, 1.); }
+  else if (k > 8.5) { float c = cos(iK.y), n = sin(iK.y); vec3 p = vec3(c, 0., -n) * q.x * s + vec3(n * .35, .62, c * .35) * q.y * s * .8; v = viewMatrix * vec4(w + p, 1.); }
   else if (k > 7.5) { vec3 a = (viewMatrix * vec4(w, 1.)).xyz, b = (viewMatrix * vec4(iB.xyz, 1.)).xyz; vec2 d = normalize(b.xy - a.xy + 1e-5); v = vec4(mix(a, b, q.y * .5 + .5) + vec3(-d.y, d.x, 0.) * q.x * s, 1.); }
   else { v = viewMatrix * vec4(w, 1.); vec2 e = (viewMatrix * vec4(iB.xyz, 0.)).xy; float l = length(e); if (k < .5 && l > .01) { vec2 d = e / l; v.xy += d * q.y * (s + l * .045) + vec2(-d.y, d.x) * q.x * s * .42; } else v.xy += ro(iK.y) * q * s;
 #if WORLD == 2
@@ -34,7 +35,16 @@ void main(){
   float l = .55 + .6 * max(0., dot(normalize(vNn), uSun)); gl_FragColor = vec4(k > .5 && k < 1.5 ? mix(c, vec3(.92), .35) * l : c * l * 1.25, a); if (a < h21(floor(gl_FragCoord.xy * .5)) ) discard; return;
 #endif
   float m = 0.; vec3 o = c;
-  if (k > 7.5) { float j = (n1(vec2(vQ.y * 9. + sd * 50., uT * 60.)) - .5) * 1.1; float d = abs(vQ.x - j); m = smoothstep(.16, .05, d); 
+  if (k > 8.5) { // crescent wave, leading edge up
+    vec2 q = vQ * vec2(1., 1.); float r2 = length(q - vec2(0., -.62)) / 1.05, th = 1. - smoothstep(.0, 1., abs(q.x)); float n = n1(vec2(g * 16., r * 7. - uT * 9.)), y = (length(q + vec2(0., .1)) - .92); m = smoothstep(.03, -.05, y) * smoothstep(.94, 1.06, r2 + (n - .5) * .22) * smoothstep(1., .82, abs(q.x)); float ed = smoothstep(-.20, -.04, y);
+#if WORLD == 1
+    o = c * 1.5 + ed * 1.4;
+#elif WORLD == 0
+    o = mix(vec3(.02), c, ed); m *= step(.18, n);
+#else
+    o = mix(c, vec3(1.), ed * .8);
+#endif
+  } else if (k > 7.5) { float j = (n1(vec2(vQ.y * 9. + sd * 50., uT * 60.)) - .5) * 1.1; float d = abs(vQ.x - j); m = smoothstep(.16, .05, d); 
 #if WORLD == 1
     m += .35 * smoothstep(1., .0, d); o = c * 2. + smoothstep(.09, .0, d) * 2.;
 #elif WORLD == 2
@@ -71,7 +81,7 @@ void main(){
     float edge, fill; if (k < 4.5) { edge = smoothstep(.90, .94, r) * step(r, 1.); fill = step(r, vP) * .5 + .16 * step(r, 1.); } else { vec2 q = abs(vQ); edge = smoothstep(.93, .96, q.x) + step(.992, q.y); fill = .16 + .5 * step(vQ.y * .5 + .5, vP); fill += .3 * step(.5, fract(vQ.y * 9. - uT * 3. + abs(vQ.x) * .5)) ; }
     o = vec3(.95, .06, .03);
 #if WORLD == 0
-    float n = n1(gl_FragCoord.xy * .3) * .5 + n2(vQ * 60.) * .5; fill *= .6 + n * .9; m = max(edge * step(.25, n), fill * .8);
+    float n = n1(gl_FragCoord.xy * .3) * .5 + n2(vQ * 60.) * .5; fill *= .3 + n * .8; m = max(edge * step(.25, n), fill * .6);
 #elif WORLD == 1
     o = vec3(1., .05, .25) * 1.8; m = max(edge, fill * .7);
 #elif WORLD == 2
@@ -196,6 +206,7 @@ const FX = {
       this.rib.forEach((b, i) => { const u = Object.assign({ uC: { value: b.c } }, U); add(b.g, mat(w, 'attribute vec3 aCol; uniform vec3 uC; varying vec2 vQ; varying vec3 vCc; void main(){ vQ = uv; vCc = uC; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }', TRFRAG, {}, { uniforms: u }), 6); });
       add(ag, mat(w, AMBVERT, AMBFRAG, {}, w === OIL ? { blending: THREE.AdditiveBlending } : {}), 4);
     }
+    BLAZE.init();
   },
   spawn(k, p, o = {}) {
     const q = this.parts[this.next = (this.next + 1) % this.N]; q.on = 1; q.k = k; q.p.copy(p); if (o.v) q.v.copy(o.v); else q.v.set(0, 0, 0); q.c = o.c || [1, 1, 1]; q.life = q.max = o.life || .5; q.s = o.s || .2; q.s1 = o.s1 === undefined ? q.s : o.s1; q.g = o.g || 0; q.drag = o.drag || 0; q.rot = o.rot || 0; q.vr = o.vr || 0; q.w = o.w || .3; q.prog = 0; q.a = o.a || 1; q.floor = o.floor; q.end = o.end; return q;
@@ -205,9 +216,9 @@ const FX = {
   hit(p, dir, w, big = 1, cur = w) {
     const c = this.acc(w), n = (10 + 10 * big) * (GAME.lowfx || cur === COMIC ? .5 : 1) | 0, z = (cur === VOX ? .55 : 1) * (GAME.ultT > 0 ? .5 : 1), S = [[.03, .03, .035], [.7, .95, 1], [1, .75, .08], [.95, .95, .9], [1, .75, .2]][cur];
     for (let i = 0; i < n; i++) { const v = V3(Math.random() - .5, Math.random() * .8, Math.random() - .5).normalize().addScaledVector(dir, .9 + Math.random()).multiplyScalar((3 + Math.random() * 7) * (.7 + big * .3)); this.spawn(0, p, { v, c: i % 3 ? c : S, life: .3 + Math.random() * .45, s: (.07 + Math.random() * .1) * (cur === INK ? 1.7 : cur === COMIC ? 1.3 : cur === OIL ? 1.7 : 1), s1: 0, g: 12, drag: 2.2, vr: 6, floor: 1 }); }
-    this.spawn(2, p, { c: cur === INK && !(GAME.ultT > 0) ? [.02, .02, .025] : c, life: cur === COMIC ? .26 : .16, s: (.75 + big * .45) * z * (cur === COMIC ? 1.35 : 1), s1: (1.1 + big * .7) * z * (cur === COMIC ? 1.3 : 1), rot: Math.random() * 6 }); this.spawn(7, p, { c, life: .3, s: .3, s1: (1.2 + big * .9) * (GAME.ultT > 0 ? .5 : 1), w: .35 });
+    this.spawn(2, p, { c: cur === INK && !(GAME.ultT > 0) ? [.02, .02, .025] : c, life: cur === COMIC ? .26 : .16, s: (.75 + big * .45) * z * (cur === COMIC ? 1.35 : 1), s1: (1.1 + big * .7) * z * (cur === COMIC ? 1.3 : 1), rot: Math.random() * 6 }); if (cur !== INK || big > 1.4) this.spawn(7, p, { c, life: .3, s: .3, s1: (1 + big * .6) * (GAME.ultT > 0 ? .5 : 1) * (cur === VOX ? .8 : 1), w: cur === VOX ? .2 : cur === INK ? .07 : .13 }); if (big > 1.4) BLAZE.shock(p, .35 + big * .2);
     if (big > 1) for (let i = 0; i < 5; i++) this.spawn(1, p, { v: V3((Math.random() - .5) * 3, Math.random() * 2, (Math.random() - .5) * 3), c, life: .5 + Math.random() * .3, s: .4, s1: 1, drag: 3, rot: Math.random() * 6 });
-    this.flash(p, c, 5 + big * 2);
+    this.flash(p, cur === INK ? c.map(v => v * .4) : cur === VOX ? c.map(v => v * .55) : c, 4 + big * 1.5);
   },
   dust(p, n = 4, s = .35, sp = 2) { const c = [[.2, .2, .2], [.1, .35, .5], [.9, .85, .8], [.35, .55, .2], [.62, .45, .18]][GAME.w]; for (let i = 0; i < n; i++) { const a = Math.random() * 6.3; this.spawn(1, V3(p.x + Math.cos(a) * .2, .15 + Math.random() * .1, p.z + Math.sin(a) * .2), { v: V3(Math.cos(a) * sp, .6 + Math.random() * .8, Math.sin(a) * sp), c, life: .35 + Math.random() * .3, s: s * .5, s1: s * 1.3, drag: 4, rot: a, vr: 1 }); } },
   ring(p, r, c, o = {}) { this.spawn(3, V3(p.x, .06, p.z), Object.assign({ c, life: .5, s: .4, s1: r, w: .3 }, o)); },
@@ -223,10 +234,10 @@ const FX = {
     this.quad.instanceCount = this.cube.instanceCount = n; for (const a of [this.A, this.B, this.C, this.K]) { a.needsUpdate = true; a.updateRange.count = n * 4; }
     for (const r of this.rib) { for (const p of r.pts) p.t += dt; while (r.pts.length && r.pts[r.pts.length - 1].t > r.life) r.pts.pop(); const m = r.pts.length; r.g.setDrawRange(0, Math.max(0, m - 1) * 6); for (let i = 0; i < m; i++) { const p = r.pts[i]; r.P.setXYZ(i * 2, p.a.x, p.a.y, p.a.z); r.P.setXYZ(i * 2 + 1, p.b.x, p.b.y, p.b.z); const t = Math.min(1, p.t / r.life); r.Q.setXY(i * 2, t, 0); r.Q.setXY(i * 2 + 1, t, 1); } r.P.needsUpdate = r.Q.needsUpdate = true; }
     for (let i = 0; i < 3; i++) { const l = this.lights[i], c = U.uPc.value[i]; if (!l || l.t <= 0) { c.set(0, 0, 0); continue; } l.t -= dt; const k = Math.max(0, l.t / l.m); U.uPt.value[i].set(l.p.x, l.p.y, l.p.z, l.r); c.set(l.c[0], l.c[1], l.c[2]).multiplyScalar(k * 1.6); }
-    this.shake = Math.max(0, this.shake - rdt * 2.6);
+    this.shake = Math.max(0, this.shake - rdt * 2.6); BLAZE.update(dt);
   },
-  clear() { this.parts.forEach(p => p.on = 0); this.rib.forEach(r => r.pts.length = 0); this.texts.length = 0; },
-  text(s, p, o = {}) { if (this.texts.length > 26) this.texts.shift(); this.texts.push({ s, p: p.clone(), t: 0, m: o.life || .8, z: o.z || 26, c: o.c || '#fff', big: o.big, r: (Math.random() - .5) * (o.big ? .3 : .12), vx: (Math.random() - .5) * 60, w: GAME.w }); },
+  clear() { this.parts.forEach(p => p.on = 0); this.rib.forEach(r => r.pts.length = 0); this.texts.length = 0; BLAZE.clear(); },
+  text(s, p, o = {}) { if (o.big) this.texts = this.texts.filter(t => !t.big || Math.abs(t.p.x - p.x) > 2.2); if (this.texts.length > 26) this.texts.shift(); this.texts.push({ s, p: p.clone(), t: 0, m: o.life || .8, z: o.z || 26, c: o.c || '#fff', big: o.big, r: (Math.random() - .5) * (o.big ? .3 : .12), vx: (Math.random() - .5) * 60, w: GAME.w }); },
   FONT: ['"Yu Mincho","Hiragino Mincho ProN",Georgia,serif', '"Bahnschrift","DIN Condensed","Arial Narrow",sans-serif', '"Bangers","Impact","Arial Black",sans-serif', '"Courier New",monospace', '"Segoe Print","Bradley Hand","Comic Sans MS",cursive'],
   proj(p, o = {}) { _p.copy(p).project(GFX.cam); o.x = (_p.x * .5 + .5) * this.ov.width; o.y = (-_p.y * .5 + .5) * this.ov.height; o.f = _p.z < 1; return o; },
   draw(dt) {
