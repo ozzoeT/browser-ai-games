@@ -65,6 +65,7 @@ body.touch #move{left:auto;transform:none;right:15px;min-width:0}
  <button id="move"></button><div id="deck"></div><button id="dive" hidden></button>
 </section>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
+<script src="dinos3d.js"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id), touch=navigator.maxTouchPoints>0;
@@ -72,7 +73,7 @@ if(touch){
  document.body.classList.add('touch');
  $('controls').textContent='Use the stick on the left to move. Tap a name to switch mounts. Drag to look around.';
 }
-if(!window.THREE) $('start').textContent='Check your connection and reload';
+if(!window.THREE||!window.DINO3D) $('start').textContent='Check your connection and reload';
 const T=THREE, V=(...args)=>new T.Vector3(...args), C=c=>new T.Color(c);
 const {sin,cos,PI,hypot,exp,max,min,abs}=Math, tau=2*PI, clamp=T.MathUtils.clamp;
 let seed=724;
@@ -428,188 +429,214 @@ function rider(p,h){
  }
  return scarf;
 }
-function animal(kind){
- const tri=kind===1,rap=kind===2,fly=kind===3;
- const root=group(scene),body=group(root),legs=[],wings=[];
- const [base,pale,stripe]=[
-  ['#b65d31','#e8bc7d','#492930'],['#398683','#e3c582','#143b51'],
-  ['#4c8196','#f5db9a','#242c48'],['#b34c32','#f7ddaa','#512442']
- ][kind];
- const skin=hide(base,pale,stripe),y=fly?1:tri?1.6:2.35;
- const torso=profile(body,skin,fly?
-  [[-1.5,y,.01,.01],[-.65,y,.37,.39],[.12,y,.52,.54],[.85,y,.38,.43],[1.3,y+.3,.24,.26],[2.7,y+1,.15,.18],[3.05,y+1.16,.09,.1]]:
-  tri?[[-3.9,1.1,.01,.01],[-2.4,1.32,.38,.4],[-1.31,y,.83,.81],[0,y,1.07,1.02],[1.15,y,.8,.87],[2,y+.13,.47,.52],[2.4,y,.01,.01]]:
-  [[-5.85,2.01,.008,.01],[-4.35,2.18,.15,.18],[-2.51,2.26,.34,.43],[-1.26,y,.55,.67],[-.42,y,.73,.94],[.55,y,.71,.94],[1.38,y+.02,.5,.67],[1.98,y+.47,.45,.55],[2.53,y+.69,.36,.41],[2.89,y+.68,.01,.01]]);
- if(!fly){
-  torso.material=skin.clone();
-  torso.material.onBeforeCompile=shader=>{
-   shader.uniforms.t=time;
-   shader.vertexShader='uniform float t;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
-    vec3 transformed=position;
-    float tail=max(0.,position.z-1.5);
-    transformed.x+=tail*tail*.037*sin(t*2.1-tail*.63);
-    transformed.y+=tail*.046*cos(t*1.52-tail*.7);`);
-  };
- }
- const head=group(body,0,fly?2.17:tri?1.65:3.04,fly?-2.87:tri?-1.86:-2.36);
- let jaw;
- if(fly){
-  profile(head,skin,[[-.65,.42,.01,.01],[-.24,.28,.14,.36],[.16,.16,.24,.34],[.54,.13,.16,.19],[.75,.1,.02,.02]]);
-  for(const s of [-1,1]){
-   eye(head,s*.215,.18,-.21,.061,s);
-   rod(body,base,[s*.23,1,.57],[s*.44,.89,2.07],.155,.045);
-   const wing=group(body,s*.34,1.22,-.59);wings.push(wing);
-   const pos=[],idx=[],uv=[];
-   const span=[[0,0,0,2.08],[1.17,-.12,.41,1.44],[2.42,.11,-.22,1.29],[3.3,.17,.01,.91],[4.8,.16,.63,.44],[5.92,.24,1.35,.01]];
-   span.forEach(([x,h,z,w],i)=>{
-    for(let j=0;j<=12;j++){
-     const t=j/12,k=pos.length/3;
-     pos.push(s*x,h+.16*sin(t*PI)-.13*t,z+w*t);uv.push(i/5,t);
-     if(i&&j)idx.push(k-14,k-1,k,k-14,k,k-13);
-    }
-    if(i){
-     const [px,ph,pz]=span[i-1];
-     rod(wing,stripe,[s*px,ph,pz],[s*x,h,z],.17-i*.026,.14-i*.026);
-    }
-   });
-   mesh(wing,surface(pos,idx,uv),hide('#bf633b','#ffce7b','#632844'));
-   for(let j=0;j<3;j++)rod(wing,dark,[2.42*s,.11,-.22],[(2.26+j*.14)*s,.22,-.45],.048);
-  }
-  profile(head,mat(0xe1a552),[[.2,.1,.01,.01],[.45,.08,.2,.205],[1.6,.02,.084,.105],[2.55,-.04,.002,.005]]);
-  rod(head,dark,[0,-.064,-.42],[0,-.04,-2.55],.078,.005);
- }else if(tri){
-  profile(head,skin,[[-.63,.04,.03,.04],[0,.07,.68,.76],[.63,-.09,.57,.63],[1.19,-.29,.31,.38],[1.45,-.39,.03,.07]]);
-  const shield=group(head,0,.37,.12);shield.rotation.x=.46;
-  oval(shield,stripe,0,0,0,1.22,1.21,.235);
-  oval(shield,base,0,0,0,1.12,1.1,.26);
-  for(let i=0;i<19;i++){
-   const a=(i-9)*.22,x=sin(a),h=cos(a);
-   rod(shield,ivory,[1.12*x,1.12*h,0],[1.37*x,1.37*h,0],.112);
-   for(const s of [-1,1])oval(shield,i%2?amber:0xbb542e,x*.92,h*.91,s*.149,.086,.17,.056).rotation.z=-a;
-  }
-  for(const s of [-1,1]){
-   eye(head,s*.565,.04,-.53,.096,s);
-   rod(head,ivory,[s*.42,.36,-.47],[s*.63,1.13,-1.89],.203);
-   oval(head,dark,s*.283,-.23,-1.21,.05,.074,.093);
-  }
-  rod(head,ivory,[0,-.06,-1.16],[0,.49,-1.45],.144);
-  oval(head,0x44323a,0,-.46,-1.34,.27,.28,.24);
- }else{
-  const l=rap?1.68:1.93;
-  profile(head,skin,[[-.38,0,.03,.04],[.08,.08,.49,.57],[.54,.16,.52,.5],[1.1,.08,.42,.36],[l-.25,.058,.355,.365],[l,.025,.24,.27],[l+.06,-.05,.01,.03]]);
-  jaw=group(head,0,-.25,-.15);
-  profile(jaw,skin,[[0,0,.06,.06],[.29,-.079,.45,.24],[1.05,-.13,.32,.15],[l-.27,-.105,.32,.17],[l-.11,-.1,.02,.025]]);
-  oval(jaw,0x682732,0,.005,-.91,.35,.083,.82);
-  for(const s of [-1,1]){
-   eye(head,s*.49,.18,-.55,.106,s);
-   oval(head,stripe,s*.433,.361,-.57,.141,.125,.31).rotation.x=-.27;
-   oval(head,dark,s*.327,.104,-l+.165,.046,.066,.1);
-   for(let i=0;i<11;i++){
-    const f=.64+i*.12,x=s*(.45-i*.014);
-    rod(head,ivory,[x,-.145,-f],[x*.93,-.36-.064*sin(i*2),-f+.05],.061,0,7);
+function quetzal(){
+ const root=group(scene),body=group(root),wings=[];
+ const base='#b34c32',stripe='#512442',skin=hide(base,'#f7ddaa',stripe),y=1;
+ profile(body,skin,[[-1.5,y,.01,.01],[-.65,y,.37,.39],[.12,y,.52,.54],[.85,y,.38,.43],[1.3,y+.3,.24,.26],[2.7,y+1,.15,.18],[3.05,y+1.16,.09,.1]]);
+ const head=group(body,0,2.17,-2.87);
+ profile(head,skin,[[-.65,.42,.01,.01],[-.24,.28,.14,.36],[.16,.16,.24,.34],[.54,.13,.16,.19],[.75,.1,.02,.02]]);
+ for(const s of [-1,1]){
+  eye(head,s*.215,.18,-.21,.061,s);
+  rod(body,base,[s*.23,1,.57],[s*.44,.89,2.07],.155,.045);
+  const wing=group(body,s*.34,1.22,-.59);wings.push(wing);
+  const pos=[],idx=[],uv=[];
+  const span=[[0,0,0,2.08],[1.17,-.12,.41,1.44],[2.42,.11,-.22,1.29],[3.3,.17,.01,.91],[4.8,.16,.63,.44],[5.92,.24,1.35,.01]];
+  span.forEach(([x,h,z,w],i)=>{
+   for(let j=0;j<=12;j++){
+    const t=j/12,k=pos.length/3;
+    pos.push(s*x,h+.16*sin(t*PI)-.13*t,z+w*t);uv.push(i/5,t);
+    if(i&&j)idx.push(k-14,k-1,k,k-14,k,k-13);
    }
-   const arm=group(body,s*.47,2.23,-1.37);
-   rod(arm,base,[0,0,0],[s*.19,-.48,.18],.156,.096);
-   rod(arm,pale,[s*.19,-.48,.18],[s*.22,-.6,-.28],.106,.063);
-   for(let j=0;j<(rap?3:2);j++)rod(arm,dark,[s*(.2+j*.06),-.59,-.26],[s*(.19+j*.09),-.79,-.47],.041);
-   if(rap)for(let i=0;i<15;i++)oval(arm,stripe,s*.24,-.54,.18-i*.03,.04,.08,.57-i*.014).rotation.x=.5;
-  }
-  if(rap){
-   root.scale.setScalar(.43);head.scale.set(.79,.73,1);
-   for(let j=0;j<23;j++)oval(body,j%2?stripe:0xe47c32,0,2.16,4.35+j*.062,.09,.14,.51).rotation.y=.42*sin(j*2);
-   for(let j=0;j<10;j++)rod(head,0xdb542a,[0,.48,-.56+j*.07],[0,.89,.1+j*.073],.098);
-  }
+   if(i){
+    const [px,ph,pz]=span[i-1];
+    rod(wing,stripe,[s*px,ph,pz],[s*x,h,z],.17-i*.026,.14-i*.026);
+   }
+  });
+  mesh(wing,surface(pos,idx,uv),hide('#bf633b','#ffce7b','#632844'));
+  for(let j=0;j<3;j++)rod(wing,dark,[2.42*s,.11,-.22],[(2.26+j*.14)*s,.22,-.45],.048);
  }
- if(!fly)for(const s of [-1,1])for(const front of tri?[false,true]:[false]){
-  const leg=group(root,s*(tri?.675:.52),y,front?-1.08:tri?1.09:.48);
-  const k=tri?.69:1,dir=front?-1:1;
-  const knee=[s*.08,-.91*k,-.48*k*dir],ankle=[s*.1,-1.81*k,.13*k*dir];
-  const haunch=oval(leg,skin,.03*s,-.34*k,-.17*k*dir,.436*k,.83*k,.54*k);
-  haunch.rotation.x=.39*dir;
-  rod(leg,base,[0,0,0],knee,.42*k,.294*k);
-  oval(leg,base,...knee,.308*k,.315*k,.319*k);
-  const shin=group(leg,...knee),lower=group(shin,...V(...knee).negate().toArray());
-  rod(lower,base,knee,ankle,.286*k,.149*k);
-  rod(lower,base,ankle,[s*.1,-y+.145,-.06],.155*k,.135*k);
-  oval(lower,base,s*.1,-y+.15,-.15,.25,.144,.285);
-  for(let j=-1;j<=1;j++){
-   const x=s*.1+j*.152;
-   oval(lower,base,x,-y+.107,-.31,.103,.103,.24).rotation.y=-j*.29;
-   rod(lower,dark,[x,-y+.12,-.43],[x+j*.095,-y+(rap&&j===-s?.44:.04),-.65],.086);
-  }
-  legs.push({leg,shin,s:front?-s:s});
- }
- const scarf=rider(body,fly?1.49:tri?2.56:3.19);
- return {root,body,head,jaw,legs,wings,scarf};
+ profile(head,mat(0xe1a552),[[.2,.1,.01,.01],[.45,.08,.2,.205],[1.6,.02,.084,.105],[2.55,-.04,.002,.005]]);
+ rod(head,dark,[0,-.064,-.42],[0,-.04,-2.55],.078,.005);
+ return {root,body,head,wings,scarf:rider(body,1.49),mouth:group(head,0,-.22,-2)};
 }
-const beasts=mounts.map((m,i)=>animal(i));
+// Skinned dinosaurs from dinos3d.js (built by build_dinos.py). Bones animate; geometry, textures and clips are shared.
+const species={};
+function picture(src,color){
+ const map=new T.Texture(new Image());map.flipY=false;map.anisotropy=4;
+ map.wrapS=map.wrapT=T.RepeatWrapping;if(color)map.colorSpace=T.SRGBColorSpace;
+ map.image.onload=()=>map.needsUpdate=true;map.image.src=src;return map;
+}
+function load(name){
+ if(species[name])return species[name];
+ const d=DINO3D[name],buffer=Uint8Array.from(atob(d.bin),c=>c.charCodeAt(0)).buffer;
+ const types={f:Float32Array,H:Uint16Array,h:Int16Array,B:Uint8Array,b:Int8Array};
+ const array=([type,at,n])=>new types[type](buffer,at,n);
+ const width={position:3,normal:4,uv:2,skinIndex:4,skinWeight:4};
+ const parts=d.parts.map(p=>{
+  const g=new T.BufferGeometry();
+  for(const key in width)g.setAttribute(key,new T.BufferAttribute(array(p[key]),width[key],['normal','uv','skinWeight'].includes(key)));
+  g.setIndex(new T.BufferAttribute(array(p.index),1));return g;
+ });
+ const clips={},tracks={t:[T.VectorKeyframeTrack,'position'],r:[T.QuaternionKeyframeTrack,'quaternion'],s:[T.VectorKeyframeTrack,'scale']};
+ for(const key in d.clips)clips[key]=new T.AnimationClip(key,-1,d.clips[key].map(([node,path,times,values])=>{
+  const [Track,property]=tracks[path];
+  return new Track(d.nodes[node].n+'.'+property,array(times),path==='r'?Float32Array.from(array(values),v=>v/32767):array(values));
+ }));
+ const inverse=array(d.inverse);
+ const kit=species[name]={d,parts,clips,inverse:d.joints.map((_,i)=>new T.Matrix4().fromArray(inverse,i*16)),
+  skins:[new T.MeshStandardMaterial({map:picture(d.color,true),normalMap:picture(d.bump),roughness:.74,side:T.DoubleSide,color:new T.Color().setScalar(1.45)}),
+   new T.MeshStandardMaterial({map:picture(d.eye,true),roughness:.12})]};
+ d.color=d.bump=d.eye=d.bin=null;
+ // Measure the idle pose once: heading, length, height of the feet, and stride of each gait.
+ const rig=skeleton(kit),points=[],p=V(),find=n=>rig.bones[n].getWorldPosition(V());
+ pose(rig,'Idle',0);
+ for(const m of rig.meshes)for(let i=0;i<m.geometry.attributes.position.count;i++)points.push(m.localToWorld(m.getVertexPosition(i,V())));
+ const ahead=find('Head').sub(find('Hips')),turn=-Math.round(Math.atan2(-ahead.x,-ahead.z)/(PI/2))*PI/2,up=V(0,1,0);
+ points.forEach(v=>v.applyAxisAngle(up,turn));
+ const box=new T.Box3().setFromPoints(points),feet=V();
+ const paws=['BackFootL','BackFootR'].map(n=>find(n).applyAxisAngle(up,turn));
+ paws.forEach(v=>feet.addScaledVector(v,.5));
+ const long=box.max.z-box.min.z;
+ Object.assign(kit,{turn,scale:1/long,feet:V(0,-box.min.y/long,(name==='trice'||name==='stego'||name==='apato'?-(box.max.z+box.min.z)*.3-feet.z*.4:-feet.z)/long)});
+ points.forEach(v=>v.multiplyScalar(kit.scale).add(kit.feet));kit.points=points;
+ kit.stride={};
+ for(const gait of ['Walk','Run'])if(clips[gait]){
+  let near=1e9,far=-1e9;
+  for(let i=0;i<16;i++){pose(rig,gait,i/16);const z=find('BackFootL').applyAxisAngle(up,turn).z*kit.scale;near=min(near,z);far=max(far,z)}
+  kit.stride[gait]=(far-near)*(gait==='Run'?2.5:2);
+ }
+ return kit;
+}
+function skeleton(kit){
+ const {d,parts,clips,inverse,skins}=kit,joints=new Set(d.joints),bones={};
+ const nodes=d.nodes.map((n,i)=>{
+  const o=joints.has(i)?new T.Bone():new T.Object3D();
+  o.name=n.n;o.position.fromArray(n.t);o.quaternion.fromArray(n.r);o.scale.fromArray(n.s);bones[n.n]=o;return o;
+ });
+ d.nodes.forEach((n,i)=>n.c.forEach(c=>nodes[i].add(nodes[c])));
+ const top=new T.Group();d.roots.forEach(i=>top.add(nodes[i]));
+ const frame=new T.Skeleton(d.joints.map(i=>nodes[i]),inverse);
+ const meshes=parts.map((g,i)=>{
+  const m=put(nodes[d.roots[0]],new T.SkinnedMesh(g,skins[i]));
+  m.castShadow=m.receiveShadow=true;m.bind(frame,new T.Matrix4());return m;
+ });
+ const mixer=new T.AnimationMixer(top),actions={};
+ for(const key in clips){actions[key]=mixer.clipAction(clips[key]).play();actions[key].weight=0}
+ return {kit,top,bones,meshes,mixer,actions,over:0,nods:[]};
+}
+function pose(rig,clip,t){
+ for(const key in rig.actions)rig.actions[key].weight=key===clip?1:0;
+ rig.actions[clip].time=t*rig.kit.clips[clip].duration;rig.mixer.update(0);
+ let top=rig.top;while(top.parent)top=top.parent;top.updateMatrixWorld(true);
+ rig.meshes[0].skeleton.update();
+}
+function dino(name,length,seat){
+ const kit=load(name),rig=skeleton(kit),root=group(scene),body=group(root),{top}=rig;
+ body.add(top);top.rotation.y=kit.turn;top.scale.setScalar(kit.scale*length);top.position.copy(kit.feet).multiplyScalar(length);
+ pose(rig,'Idle',0);
+ for(const m of rig.meshes){m.computeBoundingSphere();m.boundingSphere.radius*=1.5}
+ const front=kit.points.reduce((a,b)=>b.z<a.z?b:a).clone().multiplyScalar(length);
+ const mouth=put(body,new T.Object3D(),front.x,front.y-.02*length,front.z);rig.bones.Head.attach(mouth);
+ Object.assign(rig,{root,body,mouth,length});
+ if(seat){
+  // The saddle rests on the highest point of the back and follows the closest bone.
+  const [z,size,bone]=seat,h=max(...kit.points.filter(p=>abs(p.x)<.03&&abs(p.z*length-z)<.03*length).map(p=>p.y))*length;
+  rig.scarf=rider(body,h-.03);
+  const saddle=rig.scarf.parent;saddle.position.z=z;saddle.scale.setScalar(size);saddle.updateMatrixWorld(true);rig.bones[bone].attach(saddle);
+ }
+ return rig;
+}
+// The mixer skips bones whose clip value has not changed, so undo last frame's nods before applying it.
+function refresh(rig){
+ for(const [bone,q] of rig.nods)bone.quaternion.copy(q);
+ rig.nods.length=0;rig.mixer.update(0);
+}
+// Blend idle, walk and run by speed, with both gaits in step; `clip` briefly takes over the whole body.
+function move(rig,v,cycle,dt,clip,t=0,weight=0){
+ const {actions,kit}=rig,walk=kit.stride.Walk*rig.length*1.5,run=kit.stride.Run*rig.length*1.7;
+ rig.over+=(weight-rig.over)*(1-exp(-dt*13));if(clip)rig.clip=clip;
+ const base=1-rig.over,go=clamp(v/walk*1.6,0,1),fast=T.MathUtils.smoothstep(v,walk*.75,run*.75);
+ for(const key in actions)actions[key].weight=0;
+ actions.Idle.weight=(1-go)*base;actions.Idle.time=(clock+rig.length)%kit.clips.Idle.duration;
+ for(const [key,w] of [['Walk',go*(1-fast)],['Run',go*fast]]){
+  actions[key].weight=w*base;actions[key].time=T.MathUtils.euclideanModulo(cycle,1)*kit.clips[key].duration;
+ }
+ if(rig.clip&&rig.over>.002){const a=actions[rig.clip];a.weight=rig.over;if(clip)a.time=clamp(t,0,.995)*kit.clips[clip].duration}
+ refresh(rig);
+}
+const pace=(rig,v)=>rig.length*T.MathUtils.lerp(rig.kit.stride.Walk,rig.kit.stride.Run,T.MathUtils.smoothstep(abs(v),rig.kit.stride.Walk*rig.length*1.1,rig.kit.stride.Run*rig.length*1.3));
+// Raise (+) or lower (-) a bone around the animal's own left-right axis, on top of the clip.
+const twist=new T.Quaternion(),held=new T.Quaternion(),side=V();
+function nod(rig,bone,angle){
+ const b=rig.bones[bone];rig.nods.push([b,b.quaternion.clone()]);b.parent.getWorldQuaternion(held);rig.body.getWorldQuaternion(twist);
+ side.set(1,0,0).applyQuaternion(twist).applyQuaternion(held.invert());
+ b.quaternion.premultiply(twist.setFromAxisAngle(side.normalize(),angle));
+}
+const beasts=[dino('trex',10.6,[-.5,1,'Torso']),dino('trice',8,[-.5,.95,'Torso']),dino('raptor',4.7,[-.1,.56,'Torso']),quetzal()];
 // The long-necked herds follow the banks and browse independently of the route.
 const herds=[];
-const longSkin=hide('#687e79','#dcc38b','#283c4a');
-const longBack=[[-8,2,.01,.01],[-5,2.2,.27,.27],[-3,2.7,.52,.57],[-1.5,2.8,1.02,1.2],
- [0,2.9,1.22,1.48],[1.55,3.33,1.03,1.38],[2.59,3.97,.65,.78],[3.8,6.3,.44,.51],
- [5.15,8.38,.3,.34],[5.79,8.55,.38,.42],[6.34,8.34,.31,.27],[6.61,8.28,.02,.01]];
 for(const [x,z] of [[-41,33],[-93,134],[74,65],[-145,-145],[142,-44]]){
  for(let i=0;i<3;i++){
-  const ox=x+13*i,oz=z+7*i,p=group(scene,ox,ground(ox,oz),oz);
-  p.scale.setScalar(i===1?.68:1.3+rand()*.37);p.rotation.y=1.25+i*.47;
-  const back=profile(p,longSkin,longBack);
-  for(const s of [-1,1]){
-   oval(back,dark,s*.35,8.61,-5.9,.05,.076,.076);
-   for(const f of [-1,1]){
-    oval(p,0x627976,s*.59,2.32,f*1.28,.54,1.13,.67);
-    rod(p,0x5b7272,[s*.59,2.29,f*1.28],[s*.72,-.47,f*1.35],.47,.29);
-    oval(p,0x465761,s*.72,.15,f*1.35,.38,.35,.47);
-   }
-  }
-  herds.push(back);
+  const ox=x+13*i,oz=z+7*i,rig=dino('apato',16.5),p=rig.root,a=1.25+i*.47;
+  p.scale.setScalar(i===1?.68:1.3+rand()*.37);
+  p.position.set(ox,ground(ox,oz)-.3,oz);
+  p.rotation.set(Math.atan((ground(ox-sin(a)*4,oz-cos(a)*4)-ground(ox+sin(a)*4,oz+cos(a)*4))/8),a,0,'YXZ');
+  herds.push(rig);
  }
 }
-// One articulated pose per species, copied into the instance buffers for each visible animal.
-function wildlifeRig(stego){
- const root=new T.Group(),body=group(root),legs=[];
- const skin=stego?hide('#829655','#e7d9ac','#31463b'):hide('#ce7537','#ffdc93','#392337');
- profile(body,skin,stego?
-  [[-3.8,1,.01,.01],[-2.1,1.21,.29,.27],[-1,1.4,.63,.72],[0,1.26,.7,.8],[1,.97,.45,.46],[1.8,.76,.21,.21],[2.29,.63,.2,.19],[2.6,.56,.02,.02]]:
-  [[-2.38,1.18,.01,.01],[-1.5,1.09,.085,.09],[-.48,1.05,.22,.22],[.1,1,.32,.39],[.61,1.04,.21,.23],[.89,1.38,.148,.19],[1.17,1.48,.21,.216],[1.63,1.41,.1,.114],[1.72,1.4,.01,.01]]);
- for(const s of [-1,1]){
-  const x=stego?.187:.194,y=stego?.7:1.5,z=stego?-2.26:-1.24;
-  oval(body,amber,s*x,y,z,.047,.069,.064);oval(body,dark,s*(x+.031),y,z,.028,.051,.035);
-  if(stego){
-   for(const f of [2.92,3.32])rod(body,ivory,[0,1.06,f],[s*.6,1.48,f+.27],.09);
-  }else{
-   oval(body,0x673335,s*.24,.92,-.38,.083,.106,.47).rotation.x=.43;
-   oval(body,0x392337,s*.06,1.14,2.05,.145,.048,.51).rotation.y=s*.23;
+// Packs are instanced: every frame of the walk and run is baked into textures and blended on the graphics card.
+function wildlifeRig(name,length){
+ const rig=dino(name,length),F=16,W=1024,{kit,meshes,root}=rig,parts=[],v=V(),n=V(),m=new T.Matrix4(),bone=new T.Matrix4();
+ for(const o of meshes){
+  const {position,normal,skinIndex,skinWeight}=o.geometry.attributes,N=position.count,H=Math.ceil(N/W);
+  const place=new Float32Array(W*H*F*2*4),facing=new Float32Array(W*H*F*2*4);
+  ['Walk','Run'].forEach((gait,g)=>{
+   for(let f=0;f<F;f++){
+    pose(rig,gait,f/F);
+    const {boneMatrices}=o.skeleton;
+    for(let i=0;i<N;i++){
+     const e=m.elements.fill(0);
+     for(let j=0;j<4;j++){
+      const w=skinWeight.getComponent(i,j),at=skinIndex.getComponent(i,j)*16;
+      if(w)for(let k=0;k<16;k++)e[k]+=boneMatrices[at+k]*w;
+     }
+     const at=((g*F+f)*H*W+i)*4;
+     v.fromBufferAttribute(position,i).applyMatrix4(m).toArray(place,at);
+     n.fromBufferAttribute(normal,i).transformDirection(m).toArray(facing,at);
+    }
+   }
+  });
+  const uniforms={};
+  for(const [key,data] of [['place',place],['facing',facing]]){
+   const t=uniforms[key]={value:new T.DataTexture(data,W,H*F*2,T.RGBAFormat,T.FloatType)};t.value.needsUpdate=true;
   }
-  for(const front of stego?[false,true]:[false]){
-   const leg=group(root,s*(stego?.41:.2),front?.93:1.05,front?-.93:stego?.92:.15);
-   const h=leg.position.y;
-   oval(leg,stego?0x667b48:0xa24c26,0,-.22,-.07,stego?.21:.15,.37,stego?.26:.185).rotation.x=.28;
-   rod(leg,stego?0x647448:0x723934,[0,-.4,-.16],[0,-h+.09,.04],stego?.18:.109,stego?.12:.053);
-   oval(leg,dark,0,-h+.08,-.08,stego?.15:.088,.08,.19);
-   legs.push({leg,h,side:front?-s:s});
-  }
- }
- if(stego){
-  for(let j=0;j<15;j++){
-   const t=j/14,h=sin(PI*t),plate=mesh(body,new T.OctahedronGeometry(1),j%2?0xd36132:0xfa9d47,
-    j%2?.12:-.12,1.07+h*1.23-t*.35,2.88-4.36*t);
-   plate.scale.set(.1,.23+h*.55,.18+h*.16);plate.rotation.x=.35-t*.8;
-  }
- }else{
-  for(let j=0;j<4;j++)rod(body,0xc64126,[0,1.6,-1.21+j*.06],[0,1.86-j*.036,-.85+j*.08],.069);
- }
- const parts=[];
- root.traverse(o=>{
-  if(!o.isMesh)return;
-  const batch=put(scene,new T.InstancedMesh(o.geometry===sphere?new T.SphereGeometry(1,9,6):o.geometry,o.material,40));
+  const patch=material=>{
+   material.onBeforeCompile=shader=>{
+    Object.assign(shader.uniforms,uniforms);
+    shader.vertexShader=`attribute vec2 gait;uniform highp sampler2D place,facing;
+     vec3 baked(highp sampler2D t,int from){
+      float f=fract(gait.x)*${F}.;int a=min(int(f),${F-1}),b=(a+1)%${F};
+      ivec2 p=ivec2(gl_VertexID%${W},gl_VertexID/${W});
+      return mix(texelFetch(t,p+ivec2(0,(from+a)*${H}),0).xyz,texelFetch(t,p+ivec2(0,(from+b)*${H}),0).xyz,fract(f));
+     }
+     vec3 moving(highp sampler2D t){return mix(baked(t,0),baked(t,${F}),gait.y);}
+     `+shader.vertexShader.replace('#include <beginnormal_vertex>','vec3 objectNormal=moving(facing);')
+     .replace('#include <begin_vertex>','vec3 transformed=moving(place);');
+   };
+   material.customProgramCacheKey=()=>'pack'+H;return material;
+  };
+  const g=o.geometry.clone();g.deleteAttribute('skinIndex');g.deleteAttribute('skinWeight');
+  const gait=new T.InstancedBufferAttribute(new Float32Array(80),2);gait.setUsage(T.DynamicDrawUsage);g.setAttribute('gait',gait);
+  const batch=put(scene,new T.InstancedMesh(g,patch(o.material.clone()),40));
+  batch.customDepthMaterial=patch(new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking}));
   batch.instanceMatrix.setUsage(T.DynamicDrawUsage);batch.frustumCulled=false;
   batch.castShadow=batch.receiveShadow=true;
-  parts.push({o,batch});
- });
- return {root,body,legs,parts};
+  parts.push({batch,gait});
+ }
+ root.removeFromParent();
+ return {root,rig,parts};
 }
-const wildlife=[wildlifeRig(false),wildlifeRig(true)],packs=[];
+const wildlife=[wildlifeRig('para',6.4),wildlifeRig('stego',6.8)],packs=[];
 function populate(type,x,z,radius,phase){
  const members=[];
  for(let i=0;i<(type?3:7);i++){
@@ -673,25 +700,19 @@ function moveWildlife(dt){
    if(height(x,z)>.4&&!caves.some(c=>abs(x-c.x)<9&&abs(z-c.z)<6)){
     a.x=x;a.z=z;
    }else a.speed=0;
-   a.step+=dt*a.speed*(slow?1.7:2.15);
+   const {root,rig,parts}=wildlife[type],fast=T.MathUtils.smoothstep(a.speed,slow?1.8:3,slow?3.2:5.5);
+   a.step+=dt*a.speed/(a.size*rig.length*T.MathUtils.lerp(rig.kit.stride.Walk,rig.kit.stride.Run,fast));
    if(d>(slow?132:95))continue;
-   const {root,body,legs,parts}=wildlife[type],stride=min(1,a.speed/(slow?1.3:5));
    root.position.set(a.x,ground(a.x,a.z),a.z);root.scale.setScalar(a.size);
    root.rotation.set(Math.atan((ground(a.x-sx,a.z-sz)-ground(a.x+sx,a.z+sz))*.5),a.yaw,0,'YXZ');
-   body.position.y=abs(sin(a.step))*stride*(slow?.045:.13);
-   body.rotation.x=slow?.095*sin(clock*1.8+a.side)+(flee?.13:0):.06*sin(a.step*2);
-   for(const {leg,h,side} of legs){
-    leg.rotation.x=side*stride*sin(a.step)*(slow?.34:.68);
-    leg.position.y=h+max(0,side*cos(a.step))*.18*stride;
-   }
    root.updateMatrixWorld();
-   for(const {o,batch} of parts)batch.setMatrixAt(counts[type],o.matrixWorld);
+   for(const {batch,gait} of parts){batch.setMatrixAt(counts[type],root.matrixWorld);gait.setXY(counts[type],a.step%1,fast)}
    counts[type]++;
   }
  }
  wildlife.forEach(({parts},type)=>{
-  for(const {batch} of parts){
-   batch.count=counts[type];batch.instanceMatrix.needsUpdate=true;
+  for(const {batch,gait} of parts){
+   batch.count=counts[type];batch.instanceMatrix.needsUpdate=gait.needsUpdate=true;
   }
  });
 }
@@ -847,8 +868,7 @@ function buildTrails(){
   }
  }
  for(const [x,z] of [[-37,15],[79,109],[-149,-92],[149,-51]]){
-  const rex=animal(0);
-  rex.scarf.parent.removeFromParent();
+  const rex=dino('trex',10.6);
   rex.root.scale.setScalar(1.12);
   Object.assign(rex,{x,z,reply:-10,found:false});
   rex.root.position.set(x,ground(x,z),z);
@@ -857,21 +877,30 @@ function buildTrails(){
 }
 buildTrails();
 const young=[],names=['Sunny','Mint','Coral'];
+// Same scales in another colour: turn the hue of a small copy of the texture.
+function dyed(material,angle){
+ const m=material.clone(),image=material.map.image;
+ m.map=canvasTexture(512,(ctx,n)=>{
+  ctx.drawImage(image,0,0,n,n);
+  const data=ctx.getImageData(0,0,n,n),p=data.data,c=cos(angle),d=sin(angle)*.577,k=(1-c)/3;
+  for(let i=0;i<p.length;i+=4){
+   const [r,g,b]=[p[i],p[i+1],p[i+2]],grey=(r+g+b)*k;
+   p[i]=r*c+grey+(b-g)*d;p[i+1]=g*c+grey+(r-b)*d;p[i+2]=b*c+grey+(g-r)*d;
+  }
+  ctx.putImageData(data,0,0);
+ });
+ m.map.flipY=false;return m;
+}
 function hatch(rock){
- const i=young.length,rig=wildlife[0].root.clone(),tint=[0xffca4e,0x62ffe2,0xff7993][i];
- const [body,...legs]=rig.children;
- const coat=body.children[0];
- coat.material=hide(['#e89730','#36a998','#cd5466'][i],'#ffedb9','#402b41');
- oval(body,tint,0,1.26,-.79,.22,.13,.2);
- for(const s of [-1,1])eye(body,s*.207,1.5,-1.24,.086,s);
- scene.add(rig);
+ const i=young.length,baby=dino('raptor',4),rig=baby.root,tint=[0xffca4e,0x62ffe2,0xff7993][i];
+ baby.meshes[0].material=dyed(baby.meshes[0].material,[.13,2.5,-.62][i]);
  const light=glow(rig,tint,0,1,0,5);
  rig.position.set(rock.x,rock.y+.28,rock.z+.72);
- young.push({rig,body,legs,light,rock,born:clock,step:0,chirped:false});
+ young.push({rig,baby,light,rock,born:clock,step:0,speed:0,chirped:false});
 }
 function follow(dt){
  young.forEach((p,i)=>{
-  const {rig,body,legs,rock,light}=p,age=clock-p.born;
+  const {rig,baby,rock,light}=p,age=clock-p.born;
   const pos=rig.position;
   rig.visible=kind!==4;
   if(age<1){
@@ -893,16 +922,17 @@ function follow(dt){
   const d=hypot(dx,dz),running=age>1.7&&kind<3&&d>.32;
   if(running){
    const step=min(d,dt*min(32,5+d*4));
-   pos.x+=dx*step/d;pos.z+=dz*step/d;p.step+=step*2.8;
+   pos.x+=dx*step/d;pos.z+=dz*step/d;p.speed=step/max(dt,.001);
   }
   const jump=kind===2&&clock-action<1?sin((clock-action)*PI):0;
   const floor=footing(pos.x,pos.z);
   pos.y=max(floor+jump*1.35,pos.y-12*dt);
   if(age<1.7)pos.y=rock.y+.39+.78*sin(growth*PI);
   rig.rotation.set(0,Math.atan2(-dx,-dz),0);
-  body.position.y=.06*abs(sin(p.step));
-  body.rotation.x=.13*sin(clock*3+i)+jump*.2;
-  legs.forEach((leg,j)=>{leg.rotation.x=running?.64*sin(p.step+j*PI):0;leg.position.y=1.05});
+  if(!running)p.speed*=exp(-dt*9);
+  const v=p.speed/.44;
+  p.step+=dt*v/pace(baby,v);
+  move(baby,v,p.step,dt,jump>.05?'Jump':'',.5,jump>.05?.9:0);
  });
 }
 // A submerged pocket of the same lagoon: the shore and floor use the island height field.
@@ -1098,7 +1128,7 @@ function openTrail(charging){
   }
  }
 }
-function updateRexes(){
+function updateRexes(dt){
  for(const rex of wildRexes){
   const d=dist(rex),age=clock-rex.reply;
   rex.root.visible=d<105;
@@ -1113,10 +1143,7 @@ function updateRexes(){
   }
   if(!rex.root.visible)continue;
   rex.root.rotation.y=Math.atan2(rex.x-player.x,rex.z-player.z);
-  const call=calling?sin(PI*age/1.7):0;
-  rex.body.position.y=.07*sin(clock*2+rex.x);
-  rex.head.rotation.x=.07*sin(clock)+call*.42;
-  rex.jaw.rotation.x=-.07-call*.66;
+  move(rex,0,0,dt,age>=0&&age<2.4?'Roar':'',age/2.4,age>=0&&age<2.2?1:0);
   if(!rex.found&&playing&&d<11&&abs(player.y-rex.root.position.y)<6){
    rex.found=true;say('Wild T. rex spotted · '+wildRexes.filter(r=>r.found).length+'/4');
   }
@@ -1166,7 +1193,7 @@ function feed(){
   f.model.rotation.y=clock*1.5;f.model.rotation.z=f.type===1?0:.35;
   f.model.scale.setScalar(eating?1-elapsed/.36:1);
   if(eating){
-   const mouth=beasts[kind].head.localToWorld(V(0,-.22,kind===3?-2:-1.25));
+   const mouth=beasts[kind].mouth.getWorldPosition(V());
    f.model.position.lerp(mouth,elapsed/.36);continue;
   }
   if(!edible||d>(kind===3?6:3.4)||player.y-f.y>(kind===3?7:2.1))continue;
@@ -1390,26 +1417,32 @@ function ride(dt){
   orbit=T.MathUtils.euclideanModulo(orbit+PI,tau)-PI;
   orbit*=exp(-dt*3);pitch+=(.29-pitch)*(1-exp(-dt*2));
  }
- phase+=speed*dt*(kind===2?1.03:.73);
+ if(!fly)phase+=speed*dt/pace(beasts[kind],speed);
  beasts[kind].root.rotation.z=bank;
 }
-function animate(){
- const {root,body,head,legs,wings,jaw,scarf}=beasts[kind];
- const age=clock-action,run=min(1,abs(speed)/9),flap=sin(clock*3.6),roar=kind===0&&age<1.5?sin(age*PI/1.5):0;
+function animate(dt){
+ const beast=beasts[kind],{root,body,head,wings=[],scarf}=beast;
+ const age=clock-action,run=min(1,abs(speed)/9),flap=sin(clock*3.6),roar=kind===0&&age<2?sin(age*PI/2):0;
  root.position.copy(player);root.rotation.order='YXZ';root.rotation.y=yaw;
  const dx=sin(yaw)*1.6,dz=cos(yaw)*1.6;
  root.rotation.x=kind===3?glide:clamp(Math.atan((ground(player.x-dx,player.z-dz)-ground(player.x+dx,player.z+dz))/3.2),-.52,.52);
- body.position.y=.044*sin(clock*2.1)+run*.084*sin(phase*2)+(kind===3?.26*flap:0);
- head.rotation.y=.053*sin(clock*1.34);head.rotation.x=.034*sin(clock*2.25)+roar*.4-(kind===1&&age<1.15?.39:0);
  const chew=clock-bite<.85?abs(sin((clock-bite)*11)):0;
- head.rotation.x-=chew*.29;
- if(jaw)jaw.rotation.x=-.09-.025*sin(clock*1.3)-roar*.62-chew*.26;
- scarf.rotation.z=.18*sin(clock*7);scarf.rotation.x=.15+.47*(1-run);
- for(const {leg,shin,s} of legs){
-  const lift=run*max(0,s*cos(phase));
-  shin.rotation.x=-lift*.63;
-  leg.rotation.x=run*.41*s*sin(phase)+lift*.31;leg.position.y=(kind===1?1.6:2.35)+lift*.2;
+ if(kind===3){
+  body.position.y=.044*sin(clock*2.1)+.26*flap;
+  head.rotation.y=.053*sin(clock*1.34);head.rotation.x=.034*sin(clock*2.25)-chew*.29;
+ }else{
+  // Standing still, the T. rex roars with its whole body; on the run only neck and jaw join in.
+  const still=1-min(1,abs(speed)/3),leaping=kind===2&&age<1.25;
+  if(kind===0)move(beast,abs(speed),phase,dt,age<2.4?'Roar':'',age/2.4,age<2.1?still:0);
+  else if(kind===2)move(beast,abs(speed),phase,dt,leaping?'Jump':'',.2+.6*age/1.25,leaping?1:0);
+  else move(beast,abs(speed),phase,dt);
+  const loud=roar*(1-beast.over),charge=kind===1?clamp(min(age*6,(1.15-age)*5),0,1):0;
+  nod(beast,'Neck',loud*.25-charge*.2);nod(beast,'Head',loud*.22-charge*.28-chew*.22);
+  // Keep the raised tail out of the camera's way.
+  if(kind===0)nod(beast,'Tail1',beast.over*.75);
+  if(kind===0)nod(beast,'Jaw',-loud*.6-chew*.4);
  }
+ scarf.rotation.z=.18*sin(clock*7);scarf.rotation.x=.15+.47*(1-run);
  wings.forEach((w,i)=>w.rotation.z=(i?1:-1)*flap*(age<1.25?.56:clamp(.13+glide*.61,.04,.52)));
  trails.forEach((line,i)=>{
   const active=kind===3&&(age<1.6||abs(speed)>21);
@@ -1422,8 +1455,10 @@ function animate(){
  });
  pollen.position.copy(player);pollen.position.y+=sin(clock*.52);pollen.rotation.y=clock*.041;
  herds.forEach((b,i)=>{
-  b.parent.visible=player.distanceToSquared(b.parent.position)<64000;
-  b.rotation.x=-.065+.11*sin(clock*.64+i*7)+(kind===0&&age<2.5?.24*sin(age*PI/2.5):0);
+  b.root.visible=player.distanceToSquared(b.root.position)<64000;
+  if(!b.root.visible)return;
+  b.actions.Idle.weight=1;b.actions.Idle.time=(clock*.8+i*1.7)%b.kit.clips.Idle.duration;refresh(b);
+  if(kind===0&&age<2.5)nod(b,'Neck',.3*sin(age*PI/2.5));
  });
  flock.forEach((b,i)=>{
   const t=thermals[i%thermals.length],a=i*2.1+clock*.54,r=9+i*.36;
@@ -1537,7 +1572,7 @@ function frame(now){
   sun.intensity=2.35-1.8*dawn.value;
  }
  lagoonView();follow(dt);
- if(kind!==4){moveWildlife(dt);updateRexes();animate();animateFX()}
+ if(kind!==4){moveWildlife(dt);updateRexes(dt);animate(dt);animateFX()}
  cameraPose();
  if(playing){if(kind!==4)feed();hud()}
  renderer.render(scene,camera);
