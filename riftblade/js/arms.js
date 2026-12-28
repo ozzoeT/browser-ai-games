@@ -21,6 +21,9 @@ const ARMS = {
   templar(u, v) { const y = v - .12, f = k => .1 + Math.pow(Math.abs(k), 3) * .35; if (v > .52) return PIG.ink; if (Math.abs(u) < f(y / .55) && Math.abs(y + .1) < .46 || Math.abs(y + .1) < f(u / .62) && Math.abs(u) < .5) return PIG.red; return PIG.cream; },
   lombard(u, v) { return Math.abs(u) < .17 || Math.abs(v - .16) < .17 ? PIG.red : PIG.cream; },
   saracen(u, v) { const r = Math.hypot(u, v), a = Math.atan2(v, u); if (r > .9) return PIG.gold; if (r > .8) return PIG.green; if (r > .74) return PIG.gold; const p = .5 + .17 * Math.cos(a * 8); if (r < .2) return PIG.gold; if (r < p && r > p - .06) return PIG.ink; return r < p ? PIG.cream : PIG.green; },
+  // The eagle of the Empire, black on gold.
+  empire(u, v) { const y = v - .15, x = Math.abs(u); if (x > .88 || v > .92) return PIG.ink; if (Math.hypot(u, y) < .2 + .1 * Math.max(0, -y) || inBox(u, y, 0, .28, .07, .16) || Math.hypot(u - .05, y - .46) < .1 || (y < -.2 && y > -.62 && x < .06 + (-.2 - y) * .55 && Math.sin(u * 26) > -.6)) return PIG.ink; if (x > .14 && x < .7 && y < .5 - (x - .45) * (x - .45) * 2 && y > .28 - x * .25 - (Math.sin(x * 26) > 0 ? .34 : .16)) return PIG.ink; return PIG.gold; },
+  royal(u, v) { for (const y of [.52, .08, -.36]) { const a = u + .02, b = v - y; if (Math.abs(b) < .075 + .03 * Math.sin(a * 14) && Math.abs(a) < .5 * (y < 0 ? .75 : 1) || Math.hypot(a + .42 * (y < 0 ? .75 : 1), b - .07) < .1 || inBox(a, b, -.2, -.12, .03, .08) || inBox(a, b, .2, -.12, .03, .08) || inBox(a, b, .45 * (y < 0 ? .75 : 1), .12, .035, .12)) return PIG.gold; } return PIG.blue; },
   almogavar(u) { return ((u * 4.5 + .5) % 2 + 2) % 2 < 1 ? PIG.gold : PIG.red; }
 };
 // Half width at height v: long kite, flat-topped kite, round.
@@ -29,8 +32,8 @@ const SHAPE = {
   flat: v => v > .25 ? 1 - .1 * Math.pow((v - .25) / .75, 2) : Math.pow(Math.max(0, (v + 1) / 1.25), .62),
   round: v => Math.sqrt(Math.max(0, 1 - v * v))
 };
-function shieldGeo(id, shape, w, h, boss) {
-  const B = new Batch(), NU = 58, NV = Math.round(58 * h / w), hw = SHAPE[shape], P = [], Q = [], I = [], bend = shape === 'round' ? .16 : .55;
+function shieldGeo(id, shape, w, h, boss, NU = 58) {
+  const B = new Batch(), NV = Math.round(58 * h / w), hw = SHAPE[shape], P = [], Q = [], I = [], bend = shape === 'round' ? .16 : .55;
   const face = (s, off) => { const g = new THREE.BufferGeometry(); P.length = Q.length = I.length = 0; for (let j = 0; j <= NV; j++) { const v = Math.sin((j / NV - .5) * Math.PI), r = Math.max(.004, hw(v)) * w; for (let i = 0; i <= NU; i++) { const x = (i / NU * 2 - 1) * r; P.push(x, v * h, off - bend * x * x / w * .9 - (shape === 'round' ? bend * v * v * h : 0)); const n = V3(2 * bend * x / w * .9, shape === 'round' ? 2 * bend * v : 0, 1).normalize().multiplyScalar(s); Q.push(n.x, n.y, n.z); if (i < NU && j < NV) { const a = j * (NU + 1) + i, b = a + NU + 1; s > 0 ? I.push(a, a + 1, b, a + 1, b + 1, b) : I.push(a, b, a + 1, a + 1, b, b + 1); } } }
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(Q), 3)); g.setIndex(I.slice()); return g; };
   B.add(face(1, .012), { c: (x, y) => hex(ARMS[id](x / w, y / h)), id: .31 }); B.add(face(-1, -.012), { c: (x, y) => Math.abs(x) < .02 || Math.abs(y - .05) < .025 ? hex(PIG.leather) : lerp3(hex(PIG.wood), hex(0x4c3826), .5 + .5 * Math.sign(Math.sin(x * 60))), id: .5 });
@@ -62,6 +65,14 @@ function weaponGeo(k) {
     B.cyl(0, -.62, 0, .018, .017, 1.72, P.ash, { n: 9, hs: 6 }); const s = new THREE.Shape(); s.moveTo(-.024, .98); s.lineTo(.026, .98); s.lineTo(.05, 1.12); s.quadraticCurveTo(.07, 1.3, .2, 1.32); s.quadraticCurveTo(.13, 1.39, .035, 1.36); s.lineTo(.012, 1.62); s.lineTo(-.012, 1.36); s.lineTo(-.13, 1.26); s.lineTo(-.03, 1.23); B.add(ext(s, .006, .005), { c: 0xdfe0e2, kind: 1 }); B.cyl(0, .9, 0, .024, .02, .12, P.iron, { n: 9, kind: 1 }); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; B.cyl(Math.cos(a) * .022, .76, Math.sin(a) * .022, .012, .008, .13, i % 2 ? P.red : P.cream, { n: 5 }); } wrap(-.1, .2, P.red, P.cream, .02);
   } else if (k === 'sabre') {
     const n = 14, L = [], R = []; for (let i = 0; i <= n; i++) { const t = i / n, c = -.15 * t * t; L.push([c - .017 * (1 - t * .5), .06 + t * .84]); R.push([c + .019 * (1 - Math.pow(t, 5)), .06 + t * .82]); } B.add(ext(sh([...L, ...R.reverse()]), .003, .004), { c: 0xe6e7e8, kind: 1 }); B.box(0, .05, 0, .17, .02, .03, P.gold, { kind: 1 }); B.sph(.085, .05, 0, .016, P.gold, { lo: 1 }); B.sph(-.085, .05, 0, .016, P.gold, { lo: 1 }); wrap(-.08, .12, P.green, P.ink); B.sph(.012, -.095, 0, .024, P.gold, { kind: 1 });
+  } else if (k === 'fork') {
+    B.cyl(0, -.7, 0, .017, .016, 1.75, P.wood, { n: 7, hs: 4 }); for (const s of [-1, 0, 1]) B.tube([[0, 1.03, 0], [s * .085, 1.08, 0], [s * .1, 1.2, 0], [s * .075, 1.42, .03]], .013, .005, P.iron, { n: 5, seg: 7, kind: 1 }); B.cyl(0, .98, 0, .022, .02, .09, P.iron, { n: 7 });
+  } else if (k === 'club') {
+    B.cyl(0, -.14, 0, .02, .036, .7, P.wood, { n: 8, hs: 4 }); B.sph(0, .57, 0, .046, 0x5a4530, { lo: 1 }); for (let i = 0; i < 7; i++) { const q = i * 2.4; B.add(new THREE.ConeGeometry(.012, .05, 5), { p: [Math.cos(q) * .05, .4 + i * .03, Math.sin(q) * .05], r: [0, -q, -1.57], c: P.iron, kind: 1 }); } wrap(-.12, .16, P.leather, P.ink, .023);
+  } else if (k === 'bow') { // held at the middle, belly forward
+    B.tube([[0, -.72, -.17], [0, -.62, -.1], [0, -.35, .035], [0, 0, .06], [0, .35, .035], [0, .62, -.1], [0, .72, -.17]], .016, .016, 0x8a5a30, { n: 6, seg: 20 }); B.tube([[0, -.71, -.165], [0, 0, -.165], [0, .71, -.165]], .005, .005, P.cream, { n: 4, seg: 2 }); B.cyl(0, -.07, .06, .022, .022, .14, P.red, { n: 7 });
+  } else if (k === 'arrow') {
+    B.cyl(0, -.12, 0, .009, .009, .8, P.ash, { n: 5 }); B.add(new THREE.ConeGeometry(.02, .08, 6), { p: [0, .72, 0], c: P.iron, kind: 1 }); for (let i = 0; i < 3; i++) { const q = i * 2.094; B.box(Math.cos(q) * .025, -.05, Math.sin(q) * .025, .05, .14, .006, P.cream, { r: [0, -q, 0] }); }
   } else if (k === 'coltell') {
     B.add(ext(sh([[-.018, .05], [.026, .05], [.05, .4], [.036, .5], [-.03, .62], [-.022, .3]]), .004, .005), { c: 0xd8dadd, kind: 1 }); B.box(0, .04, 0, .09, .018, .03, P.iron, { kind: 1 }); wrap(-.08, .12, P.leather, P.ink, .019);
   } else { // azcona, the short javelin
@@ -70,7 +81,7 @@ function weaponGeo(k) {
   return B.geo();
 }
 // Length from the grip to the point that must touch the rival.
-const REACH = { sword: .72, daneaxe: .9, spear: 1.32, mace: .58, bill: 1.3, sabre: .72, coltell: .5, azcona: .74 };
+const REACH = { sword: .72, daneaxe: .9, spear: 1.32, mace: .58, bill: 1.3, sabre: .72, coltell: .5, azcona: .74, fork: 1.2, club: .5, bow: .1, arrow: .5 };
 
 /* ---------- strokes ---------- */
 // Each path: wound up, touching, carried through.
@@ -98,9 +109,9 @@ const POLE = {
 const PAIR = { ...HAND, left: [{ p: [0, -.2, -.06], r: [.02, .3, 0], c: [0, .2, 0], L: [.35, -.2, .1], N: [.05, .1, 1], R: [-.5, .1, .35] }, { ...LUN, r: [.12, -.85, 0], c: [.05, -.2, 0], L: [.02, .06, 1.34], N: [0, .05, 1], R: [-.55, .15, .1], W: [-.2, .8, .3] }, { ...LUN, r: [.12, -.85, 0], c: [.05, -.2, 0], L: [.02, .06, 1.34], N: [0, .03, 1], R: [-.55, .15, .1], W: [-.2, .8, .3] }] };
 const stroke = (set, path, tw, tc, te, x = {}) => { const [a, b, c] = set[path]; return [[tw, a], [tc, { ...b, ...x }], [te, { ...c, ...x }]]; };
 // One blow: name, path, seconds until it lands, total, damage.
-const blow = (n, set, path, tc, d, m, o = {}) => ({ n, d, m, l: path === 'bash' || path === 'left' ? OFF : path === 'kick' ? FOOT : path === 'butt' ? 9 : TIP, t: [tc - .012, tc + .07], k: [[0, {}], ...stroke(set, path, tc * .55, tc, tc + (d - tc) * .3), [d, {}]], ...o });
+const blow = (n, set, path, tc, d, m, o = {}) => ({ n, d, m, pa: path, l: path === 'bash' || path === 'left' ? OFF : path === 'kick' ? FOOT : path === 'butt' ? 9 : TIP, t: [tc - .012, tc + .07], k: [[0, {}], ...stroke(set, path, tc * .55, tc, tc + (d - tc) * .3), [d, {}]], ...o });
 // A string of blows; the last one ends it. parts: [path, moment, damage, extra pose]
-const string = (n, set, parts, d, o = {}) => { const k = [[0, {}]]; parts.forEach(([p, tc, , x], i) => { const prev = i ? parts[i - 1][1] : 0, next = i < parts.length - 1 ? parts[i + 1][1] : d, g = tc - prev; k.push(...stroke(set, p, i ? prev + g * .55 : tc * .6, tc, Math.min(tc + .14, tc + (next - tc) * .35), x)); }); k.push([d, {}]); const multi = parts.map(([p, tc, m]) => [tc - .012, p === 'bash' || p === 'left' ? OFF : p === 'kick' ? FOOT : TIP, m]); return { n, d, k, multi, l: multi[0][1], m: multi[0][2], t: [multi[0][0], multi[0][0] + .09], ...o }; };
+const string = (n, set, parts, d, o = {}) => { const k = [[0, {}]]; parts.forEach(([p, tc, , x], i) => { const prev = i ? parts[i - 1][1] : 0, next = i < parts.length - 1 ? parts[i + 1][1] : d, g = tc - prev; k.push(...stroke(set, p, i ? prev + g * .55 : tc * .6, tc, Math.min(tc + .14, tc + (next - tc) * .35), x)); }); k.push([d, {}]); const multi = parts.map(([p, tc, m]) => [tc - .012, p === 'bash' || p === 'left' ? OFF : p === 'kick' ? FOOT : TIP, m, p]); return { n, d, k, multi, l: multi[0][1], m: multi[0][2], t: [multi[0][0], multi[0][0] + .09], ...o }; };
 
 /* ---------- the eight ---------- */
 const HOP = (d, back = {}) => ({ d, k: [[0, {}], [d * .32, { p: [0, -.22, -.18], r: [-.16, -.6, 0], lf: [.08, .07, .16, .1], rf: [-.14, .03, -.58, .3], ...back }], [d, {}]] });

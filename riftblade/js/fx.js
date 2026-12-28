@@ -155,7 +155,13 @@ void main(){
 #elif WORLD == 4
   v = vec3(.5, .22 * sin(r * 40.), .15);
 #endif
-  vec3 c = vec3(uEye.x, 5.2, uEye.z - 9.); vec3 p = s * box + v * uT; p.x += sin(uT * (.6 + r) + r * 40.) * .7; p.y += sin(uT * (.9 + r * .5) + r * 70.) * .35; p = mod(p - c + box * .5, box) - box * .5 + c; vA = smoothstep(1.2, 3., distance(p, uEye)) * smoothstep(0., .5, p.y);
+  
+#ifdef FIELD
+  vec3 c = vec3(uEye.x, 5.2, uEye.z);
+#else
+  vec3 c = vec3(uEye.x, 5.2, uEye.z - 9.);
+#endif
+   vec3 p = s * box + v * uT; p.x += sin(uT * (.6 + r) + r * 40.) * .7; p.y += sin(uT * (.9 + r * .5) + r * 70.) * .35; p = mod(p - c + box * .5, box) - box * .5 + c; vA = smoothstep(1.2, 3., distance(p, uEye)) * smoothstep(0., .5, p.y);
   float a = uT * (1. + 2. * r) + r * 30.; float z = .05 + .06 * r; vec2 q = vQ; 
 #if WORLD == 0
   q.y *= .35 + .65 * abs(sin(a * 1.3)); q = mat2(cos(a), sin(a), -sin(a), cos(a)) * q; z *= 1.3;
