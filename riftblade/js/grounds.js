@@ -2,7 +2,8 @@
 // VELLUM & IRON: three fields to fight on, the embroidered borders of the page and the music.
 const CREST = {}, GROUNDS = ['The abbey field', 'The siege camp', 'The sea walls'];
 
-function buildGrounds() {
+// `custom` receives the building kit instead, for the fields of the campaign.
+function buildGrounds(custom) {
   const W = GFX.worlds[INK], out = [], P = PIG, K = P.ink; let R, B, L, set;
   const rr = (a, b) => a + (b - a) * R(), put = (b, o) => { const m = GFX.mesh(INK, b.geo(), null, o); set.push(m); return m; }, at = (x, y, z, ry = 0, s = 1) => new THREE.Matrix4().compose(V3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)), V3(s, s, s));
   const leaf = (() => { const s = new THREE.Shape(); s.moveTo(0, 0); s.quadraticCurveTo(.12, .35, 0, 1); s.quadraticCurveTo(-.12, .35, 0, 0); return new THREE.ShapeGeometry(s, 3); })();
@@ -21,6 +22,7 @@ function buildGrounds() {
   const arch = (x, z, w, h, c1 = P.red, c2 = P.cream, d = .8) => { for (const k of [-1, 1]) { B.cyl(x + k * w / 2, 0, z, .3, .26, h, 0xcabd9e, { n: 14 }); B.cyl(x + k * w / 2, 0, z, .42, .36, .3, 0xa89a7c, { n: 14 }); B.cyl(x + k * w / 2, h - .32, z, .26, .46, .34, 0xa89a7c, { n: 14 }); B.box(x + k * w / 2, h + .08, z, .98, .16, .98, 0xb9ab8c); } const n = 13; for (let i = 0; i < n; i++) { const a = (i + .5) / n * Math.PI; B.box(x + Math.cos(a) * w / 2, h + .16 + Math.sin(a) * w / 2, z, .62, w / 2 * Math.PI / n * 1.12, d, i % 2 ? c1 : c2, { r: [0, 0, a] }); } };
   const crows = (n, y, z) => { for (let i = 0; i < n; i++) { const C = new Batch(), q = i * 1.7; C.add(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, .5, 0, 0, -.5, 2, .5, -.2, 0, 0, .5, -2, .5, -.2, 0, 0, -.5]), 3)).setAttribute('normal', new THREE.BufferAttribute(new Float32Array(18).map((v, k) => k % 3 === 1 ? 1 : 0), 3)), { c: 0x15151a }); C.box(0, 0, .3, .16, .16, 1.1, 0x15151a); const m = put(C, { dbl: 1 }), a0 = rr(0, 6); W.upd.push(t => { if (!m.visible) return; const a = a0 + t * .12; m.position.set(Math.sin(a) * 22 + rr(0, 0), y + i % 3 + Math.sin(t * .6 + q), z + Math.cos(a) * 7); m.rotation.y = a + Math.PI / 2; m.scale.set(.7, .7 * (1 + 2 * Math.sin(t * 6 + q)), .7); m.updateMatrix(); m.matrixWorldNeedsUpdate = true; }); } };
   const begin = seed => { R = rng(seed); B = new Batch(); L = new Batch(); set = []; out.push(set); }, end = () => { put(B); put(L, { dbl: 1 }); };
+  if (custom) return custom({ begin, end, cut: () => { for (const [b, o] of [[B, {}], [L, { dbl: 1 }]]) if (b.P.length) { const m = GFX.mesh(INK, b.geo(), { id: 0 }, { ...o, cull: 1 }); set.push(m); } B = new Batch(); L = new Batch(); }, put, at, rr, leaf, pavilion, banner, rock, oak, wall, tower, arch, crows, band, get R() { return R; }, get B() { return B; }, get L() { return L; }, get set() { return set; } });
   { const G = new Batch(), g = new THREE.CircleGeometry(120, 48); g.rotateX(-Math.PI / 2); G.add(g, { c: 0xffffff, kind: 3 }); W.ground = GFX.mesh(INK, G.geo()); }
 
   // 1. Ruined abbey, tents and the banners of a judicial duel

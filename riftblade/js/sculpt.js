@@ -296,6 +296,7 @@ const PROP = {
   lombard: { s: 1, hip: .96, belly: .1, chest: .26, sh: .5, neck: .6, shW: .2, hipW: .1, up: .29, fo: .28, th: .43, sn: .42 },
   saracen: { s: 1, hip: .97, belly: .1, chest: .26, sh: .49, neck: .59, shW: .19, hipW: .095, up: .295, fo: .28, th: .435, sn: .425 },
   almogavar: { s: 1, hip: .94, belly: .1, chest: .26, sh: .49, neck: .585, shW: .205, hipW: .1, up: .29, fo: .28, th: .42, sn: .41 },
+  man: { s: 1, hip: .95, belly: .1, chest: .26, sh: .5, neck: .595, shW: .2, hipW: .1, up: .29, fo: .275, th: .425, sn: .415 },
   brute: { s: 1.5, hip: 1.05, belly: .16, chest: .45, sh: .98, neck: 1.02, shW: .58, hipW: .28, up: .56, fo: .58, th: .46, sn: .42, headZ: .25 }
 };
 for (const k in PROP) PROP[k].J = joints(PROP[k]);
@@ -520,6 +521,19 @@ function buildHero(w) {
   S.group({ k: .001, bone: 0 }); [0xe8382c, 0xf3d02c, 0x2f8f52, 0xf4f1e4, 0x2a55c8].forEach((c, i) => S.ell([.24, J[0][1] + .05 * Math.sin(i * 1.25) - .01, .02 + .055 * Math.cos(i * 1.25)], [.014, .022, .022], { col: c }));
   fists(S.group(), J, skin); feet(S, J, 0x4a2e1c, 1.1);
   return meshSmooth(S, .0145);
+}
+// A lighter copy of a sculpture: vertices that share a cell, a part and a side become one.
+function thin(g, c) {
+  const M = new Map(), n = g.P.length / 3, to = new Int32Array(n), P = [], N = [], C = [], F = [], BI = [], BW = [], cn = [], I = [];
+  for (let i = 0; i < n; i++) {
+    const j = i * 3, q = i * 4, nx = g.N[j], ny = g.N[j + 1], nz = g.N[j + 2], ax = Math.abs(nx), ay = Math.abs(ny), az = Math.abs(nz), sd = ax > ay && ax > az ? (nx > 0 ? 0 : 1) : ay > az ? (ny > 0 ? 2 : 3) : nz > 0 ? 4 : 5;
+    const k = (((Math.floor(g.P[j] / c) + 64) * 128 + Math.floor(g.P[j + 1] / c) + 8) * 128 + Math.floor(g.P[j + 2] / c) + 64) * 6 + sd + Math.round(g.F[q + 3] * 1000) * 2e7; let v = M.get(k);
+    if (v === undefined) { v = cn.length; M.set(k, v); cn.push(0); P.push(0, 0, 0); N.push(0, 0, 0); C.push(0, 0, 0); F.push(g.F[q], g.F[q + 1], 0, g.F[q + 3]); for (let e = 0; e < 4; e++) { BI.push(g.BI[q + e]); BW.push(g.BW[q + e]); } }
+    to[i] = v; cn[v]++; for (let e = 0; e < 3; e++) { P[v * 3 + e] += g.P[j + e]; N[v * 3 + e] += g.N[j + e]; C[v * 3 + e] += g.C[j + e]; } F[v * 4 + 2] += g.F[q + 2];
+  }
+  cn.forEach((m, v) => { const l = Math.hypot(N[v * 3], N[v * 3 + 1], N[v * 3 + 2]) || 1; for (let e = 0; e < 3; e++) { P[v * 3 + e] /= m; C[v * 3 + e] /= m; N[v * 3 + e] /= l; } F[v * 4 + 2] /= m; });
+  for (let i = 0; i < g.I.length; i += 3) { const a = to[g.I[i]], b = to[g.I[i + 1]], d = to[g.I[i + 2]]; if (a !== b && b !== d && a !== d) I.push(a, b, d); }
+  return finishGeo(P, N, C, F, I, BI, BW);
 }
 
 const EPAL = [
@@ -764,9 +778,10 @@ function buildFighter(t) {
 }
 
 // ---- Vellum & Iron: eight soldiers of the twelfth century. kind 1.8 is drawn as mail, 2.3 as laced plates.
-function buildWarrior(t) {
+// `o`: cloth, trim, legs, skin, hat and coat of a common soldier (t = 'man').
+function buildWarrior(t, o = {}, h0 = .0145) {
   const S = new Sculpt(), J = PROP[t].J, r = .105, H = [0, J[3][1] + .13, .015], a = J[4], b = J[5], w = J[6], hy = J[0][1], cy = J[2][1], sy = J[4][1], hx = J[10][0], arm = [0, 0, .67], M = { mir: 1 };
-  const K = 0x17171c, W = 0xf0e9d8, R = 0xc8281a, B = 0x24489c, G = 0xd9a11e, V = 0x2c7a4a, STEEL = 0xb9bbc0, IRON = 0x9b9da4, LEA = 0x5a4634, MAIL = 1.8, LAM = 2.3, skin = t === 'saracen' ? 0xc09a72 : t === 'almogavar' ? 0xc8a27c : 0xdac3a2;
+  const K = 0x17171c, W = 0xf0e9d8, R = 0xc8281a, B = 0x24489c, G = 0xd9a11e, V = 0x2c7a4a, STEEL = 0xb9bbc0, IRON = 0x9b9da4, LEA = 0x5a4634, MAIL = 1.8, LAM = 2.3, skin = o.s ? o.s : t === 'saracen' ? 0xc09a72 : t === 'almogavar' ? 0xc8a27c : 0xdac3a2;
   const g = o => S.group(Object.assign({ kind: 0, em: 0, mir: 0, paint: 0, sub: 0, k: .012 }, o)), pl = (n, d) => (x, y, z) => Math.sin(Math.atan2(z, x) * n) * d;
   const sleeve = (c, r0, r1, l, fr = .5) => S.cone(lerp3(a, b, fr), l, r1, r0, .012, { ...M, bone: 4, rot: arm, col: c }), cuff = (c, r0, r1, l, at) => S.cone(lerp3(b, w, at), l, r1, r0, .01, { ...M, bone: 5, rot: arm, col: c });
   // A skirt split for riding: hips plus one panel per thigh, so a long stride opens it instead of tearing it.
@@ -826,6 +841,17 @@ function buildWarrior(t) {
     g({ bone: 3, k: .02, col: W }); for (let i = 0; i < 3; i++) S.tor([0, H[1] + r * (.46 + i * .2), H[2] - r * .1], r * (.98 - i * .08), .027, { rot: [i % 2 ? .16 : -.14, 0, i % 2 ? .12 : -.12] }); S.ell([0, H[1] + r * .2, H[2] - r * .42], [r * .9, r * .8, r * .66]); S.curve([[r * .6, H[1] + r * .1, H[2] - r * .85], [r * .75, H[1] - r * .9, H[2] - r * .95], [r * .5, H[1] - r * 1.9, H[2] - r * 1.1]], r * .26, r * .18);
     g({ bone: 3, k: .012, col: STEEL, kind: 1 }); S.ell([0, H[1] + r * .9, H[2] - r * .1], [r * .8, r * .62, r * .8]); S.cone([0, H[1] + r * 1.62, H[2] - r * .1], r * .32, r * .34, r * .03, .006); S.caps([0, H[1] + r * 1.9, H[2] - r * .1], [0, H[1] + r * 2.35, H[2] - r * .1], .008, .004, { col: G });
     g({ k: .012 }); fists(S, J, skin); boots(R); g({ k: .02, col: R }); S.cone([hx, J[11][1] - .22, -.004], .12, .052, .066, .01, { ...M, bone: 11 });
+  } else if (t === 'man') {
+    const C = o.c, T = o.t, L = o.l || 0x6f6758, X = o.m === 1 ? IRON : C, HR = o.b || 0x5a4028, HL = o.hl || STEEL; if (o.m === 1) S.set({ kind: MAIL }); body(S, J, { c: X, skin, top: X, arm: X, fore: X, leg: L, shin: L, m: o.m ? 1.05 : .99 }); S.set({ kind: 0 }); g({ k: .02 }); head(S, H, r, skin, hood); brow(HR);
+    if (o.m === 1) { g({ k: .03, col: IRON, kind: MAIL }); S.cone([0, cy + .1, 0], .19, .15, .2, .015, { bone: 2 }); sleeve(IRON, .082, .1, .17); skirt(IRON, .3, .19, .19, 7, .004); g({ k: .03, col: C }); S.cone([hx + .012, J[10][1] - .36, 0], .06, .2, .185, .01, { ...M, bone: 10, ripple: pl(9, .008) }); g({ k: .02, col: C, bone: 2 }); S.cone([0, cy + .06, 0], .15, .172, .212, .012); g({ k: .008, bone: 2, col: T }); S.tor([0, cy + .2, 0], .2, .012); }
+    else if (o.m === 2) { const q = (x, y, z) => Math.abs(Math.sin(Math.atan2(z, x) * 11)) * .007; g({ k: .03, col: C }); S.cone([0, cy + .08, 0], .21, .162, .21, .02, { bone: 2, ripple: q }); sleeve(C, .092, .1, .19); cuff(C, .086, .074, .13, .45); S.cone([0, hy - .06, 0], .15, .215, .16, .015, { bone: 0, ripple: q }); S.cone([hx + .01, J[10][1] - .17, 0], .16, .185, .155, .014, { ...M, bone: 10, k: .05, ripple: q }); g({ k: .008 }); hem(T, .32, .19, .012); }
+    else { g({ k: .03, col: C }); S.cone([0, cy + .09, 0], .2, .148, .193, .015, { bone: 2, ripple: pl(20, .0045) }); sleeve(C, .078, .088, .17); cuff(C, .07, .06, .12, .42); S.cone([0, hy - .06, 0], .14, .195, .145, .012, { bone: 0 }); S.cone([hx + .01, J[10][1] - .13, 0], .13, .17, .14, .012, { ...M, bone: 10, k: .05, ripple: pl(12, .006) }); g({ k: .008 }); hem(T, .25, .176, .012); }
+    g({ k: .008 }); belt(LEA, .02, o.m ? .165 : .15); if (o.sash) { g({ k: .012, bone: 2, col: T }); S.curve([[a[0] * .8, sy + .05, 0], [a[0] * .2, sy - .1, .175], [-.14, cy - .04, .15]], .026, .026); S.curve([[a[0] * .8, sy + .05, -.02], [a[0] * .2, sy - .1, -.175], [-.14, cy - .04, -.14]], .026, .026); }
+    if (o.h === 'hood') { g({ k: .03, bone: 3, col: T }); S.ell([0, H[1] + r * .24, H[2] - r * .3], [r * 1.08, r * 1.12, r * .98]); S.caps([0, H[1] + r * .7, H[2] - r * .8], [0, H[1] + r * .2, H[2] - r * 1.9], r * .5, r * .12); S.cone([0, sy + .05, -.004], .075, .2, .1, .014, { bone: 2, ripple: pl(9, .008) }); }
+    else if (o.h === 'cap') { g({ k: .03, bone: 3, col: HR }); S.ell([0, H[1] + r * .05, H[2] - r * .4], [r * .95, r * .95, r * .75]); g({ k: .02, bone: 3, col: T }); S.ell([0, H[1] + r * .72, H[2] - r * .1], [r * 1.0, r * .55, r * 1.0]); S.tor([0, H[1] + r * .52, H[2] - r * .1], r * 1.0, .016); S.ell([r * .3, H[1] + r * 1.15, H[2] - r * .3], [r * .4, r * .25, r * .4]); }
+    else if (o.h === 'turban') { g({ bone: 3, k: .02, col: T }); for (let i = 0; i < 3; i++) S.tor([0, H[1] + r * (.46 + i * .2), H[2] - r * .1], r * (.98 - i * .1), .03, { rot: [i % 2 ? .16 : -.14, 0, i % 2 ? .12 : -.12] }); S.ell([0, H[1] + r * .8, H[2] - r * .1], [r * .8, r * .55, r * .8]); S.ell([0, H[1] + r * .1, H[2] - r * .42], [r * .9, r * .9, r * .66]); }
+    else { if (o.m === 1) coif(); else { g({ k: .03, bone: 3, col: C }); S.ell([0, H[1] + r * .1, H[2] - r * .34], [r * 1.02, r * 1.05, r * .92]); } if (o.h === 'kettle') { g({ bone: 3, k: .02, col: HL, kind: 1 }); S.ell([0, H[1] + r * .72, H[2] - r * .06], [r * 1.02, r * .72, r * 1.05]); S.cone([0, H[1] + r * .56, H[2] - r * .04], .012, r * 1.72, r * 1.05, .008); } else conical(HL, o.h === 'point' ? 1.7 : 1.1, o.h !== 'point'); }
+    if (o.beard) beard(HR, o.beard, 7, .55); g({ k: .012 }); fists(S, J, skin); boots(LEA); if (o.wr) wraps(o.wr);
   } else {
     const F = 0x4b3c2e, C = 0x8c7a5e, HR = 0x1e1a18; body(S, J, { c: C, skin, top: C, arm: skin, fore: skin, leg: skin, shin: LEA, m: .98, waist: .92 }); head(S, H, r, skin, hood); brow(HR, .015); beard(HR, 1.35, 8, .62);
     g({ k: .02, bone: 3, col: HR }); S.ell([0, H[1] + r * .3, H[2] - r * .35], [r * .95, r * .95, r * .85]); for (let i = 0; i < 13; i++) { const u = (i / 12 - .5) * 4.3, s = Math.sin(u), c = -Math.cos(u), l = 1.5 + (i * 7 % 5) * .17; S.curve([[s * r * .8, H[1] + r * .5, H[2] + c * r * .8], [s * r * 1.18, H[1] - r * .2, H[2] + c * r * 1.1], [s * r * 1.15, H[1] + r * .4 - r * l, H[2] + c * r * 1.2]], r * .2, r * .05); }
@@ -835,13 +861,13 @@ function buildWarrior(t) {
     g({ k: .01, col: LEA }); S.cone(lerp3(b, w, .55), .085, .05, .062, .008, { ...M, bone: 5, rot: arm }); S.cone([hx, J[11][1] - .2, -.006], .16, .052, .072, .008, { ...M, bone: 11 }); for (let i = 0; i < 4; i++) S.tor([hx, J[11][1] - .08 - i * .075, -.006], .07 - i * .004, .007, { ...M, bone: 11, col: 0xb8a47c, rot: [i % 2 ? .3 : -.3, 0, 0] });
     g({ k: .012 }); fists(S, J, skin); feet(S, J, LEA);
   }
-  return meshSmooth(S, .0145);
+  return meshSmooth(S, h0);
 }
 
 // Jobs, runnable on any thread.
 function runJob(j) {
   if (j.k === 'dojo') return buildFighter(j.t);
-  if (j.k === 'war') return buildWarrior(j.t);
+  if (j.k === 'war') { const r = buildWarrior(j.t, j.o, j.h); if (!j.lods) return r; const l = j.lods.map(c => thin(r, c)); if (j.keep) { r.lods = l; return r; } l[0].lods = l.slice(1); return l[0]; }
   if (j.k === 'hero') return buildHero(j.w);
   if (j.k === 'dragon') {
     const h = j.part ? .044 : .088;

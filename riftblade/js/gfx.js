@@ -1,7 +1,7 @@
 'use strict';
 // Five renderers in one: a surface shader and a full-screen style per world, composited through masks.
 // VELLUM: the ink world as an illuminated manuscript (Vellum & Iron sets window.VELLUM before this file).
-const VD = w => w === 0 && window.VELLUM ? { WORLD: w, VELLUM: 1 } : { WORLD: w };
+const VD = w => w === 0 && window.VELLUM ? window.FIELD ? { WORLD: w, VELLUM: 1, FIELD: 1 } : { WORLD: w, VELLUM: 1 } : { WORLD: w };
 const WNAME = ['INK', 'NEON', 'COMIC', 'VOXEL', 'OIL'];
 const ACC = ['#e6392f', '#19e3ff', '#ffd21f', '#6be35f', '#ffb52e'];
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -82,7 +82,11 @@ vec3 city(vec3 d){
 void main(){
   vec3 N = normalize(vN), V = normalize(uEye - vW); vec3 C = vC; float em = vF.x, kind = vF.y, ao = vF.z, id = vF.w; if (!gl_FrontFacing) N = -N;
   vec2 fc = gl_FragCoord.xy;
+#ifdef FIELD
+  if (uDis > 0.) { float q = fb(vW.xy * 14. + vW.z * 9.), e = uDis * .75 + .12 * smoothstep(0., .2, uDis); if (q < e) discard; if (q < e + .04) C = vec3(.03); } // men fade into ink, never into red
+#else
   if (uDis > 0.) { float q = fb(vW.xy * 14. + vW.z * 9.); if (q < uDis * .75 + .12) discard; if (q < uDis * .75 + .17) { em = 2.5; C = uAccW; } }
+#endif
   float gh = 0.;
   if (uGhost > .01) { // out of phase: scanned, half there
     float l = sin(vW.y * 34. - uT * 9.) * .5 + .5, g = h21(floor(fc * .5)); if (g < uGhost * (.42 + .4 * l)) discard; gh = min(uGhost, 1.);
@@ -93,6 +97,15 @@ void main(){
   for (int i = 0; i < 4; i++) { vec3 d = uPt[i].xyz - vW; float q = max(0., 1. - length(d) / uPt[i].w); pl += uPc[i] * q * q * (.35 + .65 * clamp(dot(N, normalize(d + .001)), 0., 1.)); }
   vec3 o; float R = length(vW.xz);
 #if WORLD == 0
+#ifdef FIELD
+  if (kind > 3.5) { // water: rows of scallops, as the scribes drew the sea
+    vec2 g = vec2(vW.x * .9 + uT * .45 + .3 * sin(vW.z * .8 + uT * .6), vW.z * 1.7 + .12 * sin(vW.x * 1.3 - uT)); float row = floor(g.y); g.x += .5 * mod(row, 2.); vec2 f = fract(g) - .5; float arc = abs(length(f * vec2(1., .75) + vec2(0., .28)) - .46), fd = smoothstep(46., 12., dist);
+    C = mix(vec3(.035, .10, .34), vec3(.06, .16, .46), fb(vW.xz * .7)); C = mix(C, vec3(.72, .72, .66), smoothstep(.075, .03, arc) * step(f.y, .22) * fd * step(.22, n1(g * 3.))); id = .07;
+  } else if (kind > 2.5) { // trodden earth, tinted by the terrain
+    float b = fb(vW.xz * 1.6) * .6 + fb(vW.xz * 6.) * .4; C = vC * (1.05 - smoothstep(.42, .75, b) * .26); id = .03; float nr = smoothstep(26., 8., dist);
+    C *= 1. - .22 * smoothstep(.47, .6, n1(vec2(vW.x * 1.1 + vW.z * .4, vW.z * 7.))) * nr; vec2 tu = vW.xz * 1.9; float tf = n1(floor(tu)); vec2 tl = fract(tu) - .5; C *= 1. - .5 * step(.72, tf) * nr * smoothstep(.09, .03, abs(tl.x + (tf - .85) * 1.6 * tl.y)) * smoothstep(.3, .1, abs(tl.y)); // tufts, one pen stroke each
+  }
+#else
   if (kind > 2.5) {
     float b = mix(.45, fb(vW.xz * 1.6) * .6 + fb(vW.xz * 6.) * .4, smoothstep(60., 22., R)); C = vec3(.82, .76, .64) * (1.04 - smoothstep(.42, .75, b) * .22); id = .03;
 #ifdef VELLUM
@@ -104,6 +117,7 @@ void main(){
     if (R > 15.) C *= 1. - .3 * smoothstep(.52, .7, fb(vW.xz * 2.7 + 9.)) * smoothstep(50., 25., R);
 #endif
   }
+#endif
 #ifdef VELLUM
   if (kind > 1.5 && kind < 2.5) { // mail: rows of rings; lamellar: rows of laced plates. Painted on the rest pose, so they never swim.
     vec3 q = abs(normalize(vRn)); vec2 g = q.y > .75 ? vR.xz : q.x > .72 ? vR.zy : vR.xy; bool lam = kind > 2.; g *= lam ? vec2(27., 17.) : vec2(33., 33.); float row = floor(g.y); g.x += .5 * mod(row, 2.); vec2 f = fract(g) - .5; float fade = smoothstep(17., 7., dist);
@@ -226,6 +240,9 @@ void main(){
     vec2 q = p - vec2(.25, .20); float r = length(q) + (n1(p * 190.) - .5) * .006, g = atan(q.y, q.x), ray = abs(fract(g / 6.28318 * 16. + .06 * sin(r * 90.) * step(.5, fract(g / 6.28318 * 8.))) - .5) * 2.;
     vec3 gold = vec3(.80, .50, .035) * (.88 + .24 * fb(p * 70.)); float lim = .092 + .040 * (1. - ray) * step(.14, 1. - ray); o = mix(o, gold, smoothstep(lim, lim - .004, r)); o = mix(o, vec3(.70, .04, .02), smoothstep(.0055, .0035, abs(r - .083))); o = mix(o, vec3(.70, .04, .02), smoothstep(.0025, .001, abs(r - .070)) * .8);
   }
+#ifdef FIELD
+  a = abs(mod(a - 1.9 + 3.14159, 6.28318) - 3.14159); // mirrored, so that the horizon closes behind the viewer
+#endif
   for (int i = 0; i < 4; i++) { float f = float(i), s = f * 41. + 3.; // rolling hills, a castle on some of them
     float x = a * (2.6 - f * .3) + s, h = .030 + (.075 - .012 * f) * fb(vec2(x * 1.15, s)) * (1.55 + .5 * sin(x * .9)) - f * .008, bl = 0.;
     if (i < 3) { float cw = 1.15, c = floor(x / cw), q = (fract(x / cw) - .5) * cw, r = h11(c * 7. + s); if (r > .42) { float k = (.75 + .7 * h11(c + s)) * (1. - .16 * f), z = q / k; float t = 0.;
@@ -281,6 +298,10 @@ const POST = `
 ${GL_COMMON}
 varying vec2 vUv; uniform sampler2D tC, tD, tB, tB2, tF; uniform mat4 uInv; uniform vec4 uNF;
 uniform int uMode; uniform vec4 uM; uniform vec4 uM2; uniform vec3 uAccP; uniform float uHurt, uZoom, uSlow, uQ, uImp; uniform vec4 uShk[3], uHaze; uniform vec2 uImC; uniform vec4 uMood;
+#ifdef FIELD
+uniform vec4 uFire[4];
+#endif
+
 float lz(vec2 u){ float d = texture2D(tD, u).x; return uNF.x * uNF.y / (uNF.y - d * (uNF.y - uNF.x)); }
 // Ink line where depth bends or the object changes.
 float edge(vec2 u, float r){
@@ -340,7 +361,11 @@ vec3 style(vec2 uv){
 #endif
   if (uMood.x + uMood.y + uMood.z + uMood.w > .01) { // time of day and weather, washed over the finished page
     float zz = lz(uv), far = smoothstep(6., 26., zz), red = rd * (1. - e), fire = step(.99, c.a); vec3 k = o; zz *= 1. - fire;
-    vec3 nt = o * mix(vec3(.62, .70, .90), mix(vec3(.30, .37, .60), vec3(.17, .22, .42), uv.y), far); nt = mix(nt, o * vec3(1.05, .62, .5), red * (1. - far) * .8); nt = mix(nt, vec3(.93, .94, .88) * (.86 + .2 * g), red * step(140., zz) * step(.5, uv.y + .12)); { vec2 sc = floor(q / 7.); float st = step(.9965, h21(sc)) * step(140., zz) * step(.62, uv.y); nt += st * smoothstep(3., 1., length(fract(q / 7.) * 7. - 3.5)) * (.35 + .35 * sin(uT * 2. + h21(sc + 3.) * 30.)); } nt = mix(nt, o * vec3(1.2, .95, .9), fire); k = mix(k, nt, uMood.x);
+    vec3 nt = o * mix(vec3(.62, .70, .90), mix(vec3(.30, .37, .60), vec3(.17, .22, .42), uv.y), far); nt = mix(nt, o * vec3(1.05, .62, .5), red * (1. - far) * .8); nt = mix(nt, vec3(.93, .94, .88) * (.86 + .2 * g), red * step(140., zz) * step(.5, uv.y + .12)); { vec2 sc = floor(q / 7.); float st = step(.9965, h21(sc)) * step(140., zz) * step(.62, uv.y); nt += st * smoothstep(3., 1., length(fract(q / 7.) * 7. - 3.5)) * (.35 + .35 * sin(uT * 2. + h21(sc + 3.) * 30.)); } nt = mix(nt, o * vec3(1.2, .95, .9), fire);
+#ifdef FIELD
+    { vec4 W = uInv * vec4(uv * 2. - 1., texture2D(tD, uv).x * 2. - 1., 1.); vec3 Q = W.xyz / W.w; float hf = 0.; for (int i = 0; i < 4; i++) if (uFire[i].w > .1) hf += pow(max(0., 1. - length((Q - uFire[i].xyz) * vec3(1., .75, 1.)) / (uFire[i].w * (.96 + .04 * sin(uT * (9. + float(i))) * sin(uT * 5.3 + float(i) * 2.)))), 1.3); hf = clamp(hf * 1.35 + (g - .5) * .12 * step(.03, hf), 0., 1.) * (1. - red); nt = mix(nt, o * vec3(1.10, .80, .47), hf); } // firelight on whatever stands near it
+#endif
+    k = mix(k, nt, uMood.x);
     k = mix(k, o * mix(vec3(1.08, .80, .58), vec3(.78, .56, .66), smoothstep(.1, .95, uv.y + (g - .5) * .2)) * mix(1.06, 1., far), uMood.y * mix(.55, 1., far));
     if (uMood.z > .01) { vec3 w = o * mix(vec3(.90, .93, .96), vec3(.66, .73, .78), far); float rn = 0.; for (int i = 0; i < 3; i++) { float f = float(i); vec2 r = vec2(q.x + q.y * .16, q.y) / vec2(11. + f * 9., 130. + f * 90.); r.y += uT * (6.4 - f * 1.3); float h = h21(vec2(floor(r.x), f)); r.y += h * 9.; float on = step(.72, h21(vec2(floor(r.x), floor(r.y) + f))); rn += on * smoothstep(.10, .0, abs(fract(r.x) - .5) - .02) * smoothstep(0., .4, fract(r.y)) * smoothstep(.75, .4, fract(r.y)) * (.16 + .1 * f); } w = mix(w, w * .35, min(rn, .6)); k = mix(k, w, uMood.z); }
     if (uMood.w > .01) { vec3 w = k * mix(vec3(.95, .98, 1.02), vec3(.74, .80, .88), far); float fl = 0.; for (int i = 0; i < 4; i++) { float f = float(i), s = 34. + f * 26.; vec2 r = (q + vec2(sin(uT * .7 + q.y * .006 + f) * 26. + uT * (12. + f * 9.), uT * (46. + f * 34.))) / s, c = floor(r); vec2 h = vec2(h21(c + f * 7.), h21(c + 31. + f)); fl = max(fl, step(.45, h21(c + 77.)) * smoothstep(.10 + .05 * h.x, .05, length(fract(r) - .2 - .6 * h))); } w = mix(w, vec3(.985, .985, .97), fl); k = mix(k, w, uMood.w); }
@@ -410,7 +435,7 @@ const GFX = {
     this.q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.q.frustumCulled = false; this.qs = new THREE.Scene(); this.qs.add(this.q); this.qc = new THREE.Camera();
     const fs = (f, u, d) => new THREE.ShaderMaterial({ vertexShader: FSV, fragmentShader: f, uniforms: Object.assign({ tN: U.tN, uT: U.uT, uRes: U.uRes, uEye: U.uEye, uSun: U.uSun, uBeat: U.uBeat }, u), defines: d || {}, depthTest: false, depthWrite: false });
     this.blur = fs(BLUR, { tC: { value: null }, uD: { value: new THREE.Vector2() }, uTh: { value: 0 } }); this.flow = fs(FLOW, { tC: { value: null }, uPx: { value: new THREE.Vector2() } });
-    const P = this.P = { tC: { value: this.rt.texture }, tD: { value: this.rt.depthTexture }, tB: { value: null }, tB2: { value: null }, tF: { value: this.f.texture }, uInv: { value: new THREE.Matrix4() }, uNF: { value: new THREE.Vector4(.25, 400, 0, 0) }, uMode: { value: 0 }, uM: { value: new THREE.Vector4() }, uM2: { value: new THREE.Vector4() }, uAccP: { value: V3() }, uHurt: { value: 0 }, uMood: { value: new THREE.Vector4(0, 0, 0, 0) }, uZoom: { value: 0 }, uSlow: { value: 0 }, uQ: { value: 1 }, uShk: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, uHaze: { value: new THREE.Vector4() }, uImp: { value: 0 }, uImC: { value: new THREE.Vector2(.5, .5) } };
+    const P = this.P = { tC: { value: this.rt.texture }, tD: { value: this.rt.depthTexture }, tB: { value: null }, tB2: { value: null }, tF: { value: this.f.texture }, uInv: { value: new THREE.Matrix4() }, uNF: { value: new THREE.Vector4(.25, 400, 0, 0) }, uMode: { value: 0 }, uM: { value: new THREE.Vector4() }, uM2: { value: new THREE.Vector4() }, uAccP: { value: V3() }, uHurt: { value: 0 }, uMood: { value: new THREE.Vector4(0, 0, 0, 0) }, uFire: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, uZoom: { value: 0 }, uSlow: { value: 0 }, uQ: { value: 1 }, uShk: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, uHaze: { value: new THREE.Vector4() }, uImp: { value: 0 }, uImC: { value: new THREE.Vector2(.5, .5) } };
     for (let w = 0; w < 5; w++) {
       const g = new THREE.Group(); g.visible = false; this.scene.add(g);
       const fog = { value: lin(FOG[w][0]) }, k = { value: FOG[w][1] };
