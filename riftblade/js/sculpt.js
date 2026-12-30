@@ -153,7 +153,7 @@ function meshSmooth(S, h0, alts = []) {
   all.forEach((p, i) => { p.ix = i; });
   const AL = alts.map(a => ({ L: [].concat(...a.groups), C: [], F: [] }));
   S.groups.forEach((G, gi) => {
-    if (!G.length) return; const h = G.fine || h0;
+    if (!G.length) return; const of = (a, b) => S.hi && G.every(p => p.bone === a || p.bone === b), h = G.fine || (of(3, 3) ? .0064 : of(6, 9) ? .0066 : S.tight && of(2, 2) ? .0078 : h0);
     const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; let km = 0;
     for (const p of G) { km = Math.max(km, p.k); if (p.sub || p.paint) continue; for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], p.lo[i]); hi[i] = Math.max(hi[i], p.hi[i]); } }
     const B = 6, pad = h * 2.5 + km * .3;
@@ -336,8 +336,8 @@ function feet(S, J, c, m = 1, claw) {
 }
 // Closed fist: palm, four fingers, thumb. dir = continuation of the forearm.
 function fists(S, J, c, m = 1, claw) {
-  const w = J[6], d = [.62, -.78, 0], P = (a, b, z) => [w[0] + d[0] * a + .78 * b, w[1] + d[1] * a + .62 * b, w[2] + z];
-  S.set({ k: .012, bone: 6, mir: 1, col: c });
+  const kf = S.hi ? .006 : .012, w = J[6], d = [.62, -.78, 0], P = (a, b, z) => [w[0] + d[0] * a + .78 * b, w[1] + d[1] * a + .62 * b, w[2] + z];
+  S.set({ k: kf, bone: 6, mir: 1, col: c });
   S.ell(P(.04 * m, 0, 0), [.042 * m, .05 * m, .045 * m], { rot: [0, 0, .67] });
   for (let i = 0; i < 4; i++) {
     const z = (i - 1.5) * .023 * m;
@@ -348,7 +348,18 @@ function fists(S, J, c, m = 1, claw) {
   S.set({ mir: 0 });
 }
 // Head: skull, jaw, cheekbones, nose, lips, ears, sockets.
+// The cinematic look carves a closer likeness; eyes, brows and the line of the mouth are painted by its shader.
+function visage(S, [x, y, z], r, col, o) {
+  const E = (a, b, q) => S.ell([a[0] * r, y + a[1] * r, z + a[2] * r], b.map(v => v * r), q), C = (a, b, r0, r1, q) => S.caps([a[0] * r, y + a[1] * r, z + a[2] * r], [b[0] * r, y + b[1] * r, z + b[2] * r], r0 * r, r1 * r, q), M = (k, e) => ({ mir: 1, k: r * k, ...e }); void x;
+  S.set({ bone: 3, k: r * .2, col });
+  E([0, .16, -.08], [.79, .92, .95]); E([0, -.34, .16], [.55, .56, .62]); C([.43, -.50, .20], [.17, -.80, .56], .185, .14, M(.15)); E([0, -.80, .58], [.19, .14, .17], { k: r * .12 });
+  E([.45, -.17, .52], [.20, .13, .22], M(.18)); E([.34, .05, .90], [.21, .135, .15], M(.14, { sub: 1 })); E([.335, .035, .655], [.185, .125, .155], M(.05));
+  C([.13, .215, .845], [.52, .235, .66], .075, .06, M(.10)); C([0, .16, .845], [0, -.15, 1.0], .058, .085, { k: r * .09 }); E([0, -.205, 1.0], [.098, .082, .098], { k: r * .06 }); E([.092, -.232, .90], [.062, .058, .092], M(.045)); E([.052, -.292, .955], [.030, .024, .046], M(.03, { sub: 1 }));
+  C([.02, -.425, .862], [.17, -.462, .765], .042, .020, M(.045)); C([0, -.525, .845], [.14, -.500, .775], .050, .022, M(.045)); E([.33, -.42, .62], [.16, .20, .18], M(.16));
+  E([.81, .0, -.06], [.075, .20, .135], M(.05)); E([.90, .02, -.02], [.045, .12, .075], M(.04, { sub: 1 })); E([.80, -.17, .0], [.05, .06, .06], M(.05));
+}
 function head(S, c, r, col, o = {}) {
+  if (S.hi) return visage(S, c, r, col, o);
   const [x, y, z] = c, e = o.eye === undefined ? 0xffffff : o.eye;
   S.set({ bone: 3, k: r * .22, col });
   S.ell([x, y + r * .15, z - r * .08], [r * .8, r * .92, r * .95]);
@@ -523,11 +534,12 @@ function buildHero(w) {
   return meshSmooth(S, .0145);
 }
 // A lighter copy of a sculpture: vertices that share a cell, a part and a side become one.
-function thin(g, c) {
+function thin(g, c, cf = c) { // cf: a finer cell for heads and hands
+  if (Array.isArray(c)) [c, cf] = c;
   const M = new Map(), n = g.P.length / 3, to = new Int32Array(n), P = [], N = [], C = [], F = [], BI = [], BW = [], cn = [], I = [];
   for (let i = 0; i < n; i++) {
-    const j = i * 3, q = i * 4, nx = g.N[j], ny = g.N[j + 1], nz = g.N[j + 2], ax = Math.abs(nx), ay = Math.abs(ny), az = Math.abs(nz), sd = ax > ay && ax > az ? (nx > 0 ? 0 : 1) : ay > az ? (ny > 0 ? 2 : 3) : nz > 0 ? 4 : 5;
-    const k = (((Math.floor(g.P[j] / c) + 64) * 128 + Math.floor(g.P[j + 1] / c) + 8) * 128 + Math.floor(g.P[j + 2] / c) + 64) * 6 + sd + Math.round(g.F[q + 3] * 1000) * 2e7; let v = M.get(k);
+    const j = i * 3, q = i * 4, fi = cf < c && (g.BI[q] === 3 || g.BI[q] === 6 || g.BI[q] === 9), e0 = fi ? cf : c, nx = g.N[j], ny = g.N[j + 1], nz = g.N[j + 2], ax = Math.abs(nx), ay = Math.abs(ny), az = Math.abs(nz), sd = ax > ay && ax > az ? (nx > 0 ? 0 : 1) : ay > az ? (ny > 0 ? 2 : 3) : nz > 0 ? 4 : 5;
+    const k = cf < c ? ((((Math.floor(g.P[j] / e0) + 256) * 512 + Math.floor(g.P[j + 1] / e0) + 16) * 512 + Math.floor(g.P[j + 2] / e0) + 256) * 6 + sd) * 2 + fi + Math.round(g.F[q + 3] * 1000) * 2e9 + Math.round((g.C[j] * 5 + g.C[j + 1] * 11 + g.C[j + 2] * 23) * 20 % 1 * 89) * 1e13 : (((Math.floor(g.P[j] / c) + 64) * 128 + Math.floor(g.P[j + 1] / c) + 8) * 128 + Math.floor(g.P[j + 2] / c) + 64) * 6 + sd + Math.round(g.F[q + 3] * 1000) * 2e7; let v = M.get(k);
     if (v === undefined) { v = cn.length; M.set(k, v); cn.push(0); P.push(0, 0, 0); N.push(0, 0, 0); C.push(0, 0, 0); F.push(g.F[q], g.F[q + 1], 0, g.F[q + 3]); for (let e = 0; e < 4; e++) { BI.push(g.BI[q + e]); BW.push(g.BW[q + e]); } }
     to[i] = v; cn[v]++; for (let e = 0; e < 3; e++) { P[v * 3 + e] += g.P[j + e]; N[v * 3 + e] += g.N[j + e]; C[v * 3 + e] += g.C[j + e]; } F[v * 4 + 2] += g.F[q + 2];
   }
@@ -779,21 +791,26 @@ function buildFighter(t) {
 
 // ---- Vellum & Iron: eight soldiers of the twelfth century. kind 1.8 is drawn as mail, 2.3 as laced plates.
 // `o`: cloth, trim, legs, skin, hat and coat of a common soldier (t = 'man').
-function buildWarrior(t, o = {}, h0 = .0145) {
-  const S = new Sculpt(), J = PROP[t].J, r = .105, H = [0, J[3][1] + .13, .015], a = J[4], b = J[5], w = J[6], hy = J[0][1], cy = J[2][1], sy = J[4][1], hx = J[10][0], arm = [0, 0, .67], M = { mir: 1 };
+function buildWarrior(t, o = {}, h0 = .0145, hi = 0) {
+  const S = new Sculpt(); S.hi = hi; const J = PROP[t].J, r = .105, H = [0, J[3][1] + .13, .015], a = J[4], b = J[5], w = J[6], hy = J[0][1], cy = J[2][1], sy = J[4][1], hx = J[10][0], arm = [0, 0, .67], M = { mir: 1 };
   const K = 0x17171c, W = 0xf0e9d8, R = 0xc8281a, B = 0x24489c, G = 0xd9a11e, V = 0x2c7a4a, STEEL = 0xb9bbc0, IRON = 0x9b9da4, LEA = 0x5a4634, MAIL = 1.8, LAM = 2.3, skin = o.s ? o.s : t === 'saracen' ? 0xc09a72 : t === 'almogavar' ? 0xc8a27c : 0xdac3a2;
   const g = o => S.group(Object.assign({ kind: 0, em: 0, mir: 0, paint: 0, sub: 0, k: .012 }, o)), pl = (n, d) => (x, y, z) => Math.sin(Math.atan2(z, x) * n) * d;
-  const sleeve = (c, r0, r1, l, fr = .5) => S.cone(lerp3(a, b, fr), l, r1, r0, .012, { ...M, bone: 4, rot: arm, col: c }), cuff = (c, r0, r1, l, at) => S.cone(lerp3(b, w, at), l, r1, r0, .01, { ...M, bone: 5, rot: arm, col: c });
+  const gather = !hi ? undefined : (x, y, z) => { const s = (Math.abs(x) - a[0]) * .62 - (y - a[1]) * .78, q = Math.atan2(z, (Math.abs(x) - a[0]) * .78 + (y - a[1]) * .62); return (Math.sin(s * 74 + Math.sin(q * 2 + s * 9) * 1.5) * .0038 + Math.sin(s * 41 - q * 1.6 + 1) * .0042); };
+  const sleeve = (c, r0, r1, l, fr = .5) => S.cone(lerp3(a, b, fr), l, r1, r0, .012, { ...M, bone: 4, rot: arm, col: c, ...(gather && c !== IRON ? { ripple: gather } : {}) }), cuff = (c, r0, r1, l, at) => S.cone(lerp3(b, w, at), l, r1, r0, .01, { ...M, bone: 5, rot: arm, col: c, ...(gather && c !== IRON ? { ripple: gather } : {}) });
   // A skirt split for riding: hips plus one panel per thigh, so a long stride opens it instead of tearing it.
   const skirt = (c, len, r0, r1, n = 8, d = .006) => { S.cone([0, hy - .05, 0], .13, r0 + .03, r0 - .02, .012, { bone: 0, col: c, k: .05, ripple: pl(n, d) }); S.cone([hx + .012, J[10][1] - len / 2, 0], len / 2, r1, r0 * .72, .012, { ...M, bone: 10, col: c, k: .05, ripple: (x, y, z) => Math.sin(Math.atan2(z, x - Math.sign(x) * hx) * n) * d }); };
-  const hem = (c, y, rad, th = .012) => S.tor([hx + .012, J[10][1] - y, 0], rad, th, { ...M, bone: 10, col: c });
+  const hem = (c, y, rad, th = .012) => {
+    if (!hi) return S.tor([hx + .012, J[10][1] - y, 0], rad, th, { ...M, bone: 10, col: c });
+    const G = S.groups[S.groups.length - 1], n = G.length; S.box([hx + .012, J[10][1] - y, 0], [.34, Math.max(.0085, th * 1.05), .34], .001, { ...M, paint: 1, bone: 10, col: c }); const band = G.splice(n); // woven into the skirt itself, so that folds cannot hide it
+    [...S.groups].reverse().find(q => q.some(p => p.bone === 10 && !p.paint)).push(...band);
+  };
   const belt = (c, th = .02, rad = .132) => { S.tor([0, hy + .075, 0], rad, th, { bone: 0, col: c }); S.box([0, hy + .072, rad + .016], [.026, .022, .016], .01, { bone: 0, col: G }); };
   const coif = (k = 1) => { g({ bone: 3, k: .03, col: IRON, kind: MAIL }); S.ell([0, H[1] + r * .2, H[2] - r * .34], [r * 1.02 * k, r * 1.12, r * .96]); S.ell([0, H[1] - r * .6, H[2] - r * .1], [r * .92 * k, r * .5, r * .86]); S.cone([0, sy + .06, -.004], .05, .125, .085, .012, { bone: 2, k: .04 }); };
   const boots = (c, m = 1) => { g({ k: .02 }); feet(S, J, c, m); }, wraps = (c, x = .055) => { g({ k: .006, col: c }); for (let i = 0; i < 8; i++) S.tor([hx, J[11][1] - .08 - i * .038, -.006], x + .007 - i * .0028, .0085, { ...M, bone: 11, rot: [.22, 0, .1] }); };
-  const brow = (c, th = .012) => { g({ bone: 3, k: .01, col: c }); S.curve([[r * .1, H[1] + r * .2, H[2] + r * .92], [r * .4, H[1] + r * .3, H[2] + r * .84], [r * .68, H[1] + r * .18, H[2] + r * .62]], th, th * .6, M); };
+  const brow = (c, th = .012) => { S.hair = c; if (hi) return; g({ bone: 3, k: .01, col: c }); S.curve([[r * .1, H[1] + r * .2, H[2] + r * .92], [r * .4, H[1] + r * .3, H[2] + r * .84], [r * .68, H[1] + r * .18, H[2] + r * .62]], th, th * .6, M); };
   const beard = (c, l, n = 7, wd = .55) => { g({ bone: 3, k: .02, col: c }); S.ell([0, H[1] - r * .72, H[2] + r * .42], [r * .56, r * .36, r * .42]); for (let i = 0; i < n; i++) { const q = (i / (n - 1) - .5) * 2, y = H[1] - r * .7, L = l * (1 - Math.abs(q) * .45); S.curve([[q * r * wd, y, H[2] + r * (.75 - Math.abs(q) * .35)], [q * r * wd * .9, y - r * L * .55, H[2] + r * (.95 - Math.abs(q) * .3)], [q * r * wd * .5, y - r * L, H[2] + r * .85]], r * .15, r * .03); } S.curve([[r * .05, H[1] - r * .35, H[2] + r * .97], [r * .34, H[1] - r * .42, H[2] + r * .9], [r * .56, H[1] - r * .8, H[2] + r * .72]], r * .1, r * .03, M); };
   const conical = (c, hgt, nasal) => { g({ bone: 3, k: .014, col: c, kind: 1 }); const y = H[1] + r * .42; S.cone([0, y + hgt / 2 * r, H[2] - r * .1], hgt / 2 * r, r * 1.04, r * .16, .014); S.ell([0, y + r * .28, H[2] - r * .1], [r * 1.07, r * .62, r * 1.07]); S.group({ k: .006, col: G }); S.tor([0, y, H[2] - r * .1], r * 1.09, .012); S.box([0, y + r * .4, H[2] + r * .88], [.011, r * .5, .01], .005, { rot: [-.42, 0, 0] }); if (nasal) { S.group({ k: .008, col: c }); S.box([0, H[1] + r * .08, H[2] + r * 1.13], [.0135, r * .42, .008], .006, { rot: [-.05, 0, 0] }); } };
-  const cross = (c, x, y, z, s, th, bone, dz = .12) => { for (const [ex, ey] of [[th, s * 1.25], [s, th]]) S.box([x, y, z], [ex, ey, dz], .001, { paint: 1, col: c, bone }); };
+  const cross = (c, x, y, z, s, th, bone, dz = .12) => { S.tight = 1; for (const [ex, ey] of [[th, s * 1.25], [s, th]]) S.box([x, y, z], [ex, ey, dz], .001, { paint: 1, col: c, bone }); };
   const hood = { eye: 0x111114, lip: 0x9a6a58 };
   const scabbard = c => { g({ k: .008, bone: 0 }); S.box([hx + .1, hy - .14, -.12], [.014, .36, .028], .01, { col: c, rot: [.55, 0, .12] }); S.box([hx + .155, hy + .09 - .56, -.315], [.018, .03, .03], .01, { col: G, rot: [.55, 0, .12] }); };
 
@@ -842,7 +859,7 @@ function buildWarrior(t, o = {}, h0 = .0145) {
     g({ bone: 3, k: .012, col: STEEL, kind: 1 }); S.ell([0, H[1] + r * .9, H[2] - r * .1], [r * .8, r * .62, r * .8]); S.cone([0, H[1] + r * 1.62, H[2] - r * .1], r * .32, r * .34, r * .03, .006); S.caps([0, H[1] + r * 1.9, H[2] - r * .1], [0, H[1] + r * 2.35, H[2] - r * .1], .008, .004, { col: G });
     g({ k: .012 }); fists(S, J, skin); boots(R); g({ k: .02, col: R }); S.cone([hx, J[11][1] - .22, -.004], .12, .052, .066, .01, { ...M, bone: 11 });
   } else if (t === 'man') {
-    const C = o.c, T = o.t, L = o.l || 0x6f6758, X = o.m === 1 ? IRON : C, HR = o.b || 0x5a4028, HL = o.hl || STEEL; if (o.m === 1) S.set({ kind: MAIL }); body(S, J, { c: X, skin, top: X, arm: X, fore: X, leg: L, shin: L, m: o.m ? 1.05 : .99 }); S.set({ kind: 0 }); g({ k: .02 }); head(S, H, r, skin, hood); brow(HR);
+    const C = o.c, T = o.t, L = o.l || 0x6f6758, X = o.m === 1 ? IRON : C, HR = o.b || 0x5a4028, HL = o.hl || STEEL; if (o.m === 1) S.set({ kind: MAIL }); body(S, J, { c: X, skin, top: X, arm: X, fore: X, leg: L, shin: L, m: o.m ? 1.05 : hi ? .94 : .99 }); S.set({ kind: 0 }); g({ k: .02 }); head(S, H, r, skin, hood); brow(HR);
     if (o.m === 1) { g({ k: .03, col: IRON, kind: MAIL }); S.cone([0, cy + .1, 0], .19, .15, .2, .015, { bone: 2 }); sleeve(IRON, .082, .1, .17); skirt(IRON, .3, .19, .19, 7, .004); g({ k: .03, col: C }); S.cone([hx + .012, J[10][1] - .36, 0], .06, .2, .185, .01, { ...M, bone: 10, ripple: pl(9, .008) }); g({ k: .02, col: C, bone: 2 }); S.cone([0, cy + .06, 0], .15, .172, .212, .012); g({ k: .008, bone: 2, col: T }); S.tor([0, cy + .2, 0], .2, .012); }
     else if (o.m === 2) { const q = (x, y, z) => Math.abs(Math.sin(Math.atan2(z, x) * 11)) * .007; g({ k: .03, col: C }); S.cone([0, cy + .08, 0], .21, .162, .21, .02, { bone: 2, ripple: q }); sleeve(C, .092, .1, .19); cuff(C, .086, .074, .13, .45); S.cone([0, hy - .06, 0], .15, .215, .16, .015, { bone: 0, ripple: q }); S.cone([hx + .01, J[10][1] - .17, 0], .16, .185, .155, .014, { ...M, bone: 10, k: .05, ripple: q }); g({ k: .008 }); hem(T, .32, .19, .012); }
     else { g({ k: .03, col: C }); S.cone([0, cy + .09, 0], .2, .148, .193, .015, { bone: 2, ripple: pl(20, .0045) }); sleeve(C, .078, .088, .17); cuff(C, .07, .06, .12, .42); S.cone([0, hy - .06, 0], .14, .195, .145, .012, { bone: 0 }); S.cone([hx + .01, J[10][1] - .13, 0], .13, .17, .14, .012, { ...M, bone: 10, k: .05, ripple: pl(12, .006) }); g({ k: .008 }); hem(T, .25, .176, .012); }
@@ -861,13 +878,13 @@ function buildWarrior(t, o = {}, h0 = .0145) {
     g({ k: .01, col: LEA }); S.cone(lerp3(b, w, .55), .085, .05, .062, .008, { ...M, bone: 5, rot: arm }); S.cone([hx, J[11][1] - .2, -.006], .16, .052, .072, .008, { ...M, bone: 11 }); for (let i = 0; i < 4; i++) S.tor([hx, J[11][1] - .08 - i * .075, -.006], .07 - i * .004, .007, { ...M, bone: 11, col: 0xb8a47c, rot: [i % 2 ? .3 : -.3, 0, 0] });
     g({ k: .012 }); fists(S, J, skin); feet(S, J, LEA);
   }
-  return meshSmooth(S, h0);
+  const out = meshSmooth(S, h0), q = hex(S.hair || 0x17171c); out.face = [H[1], q[0] * .3 + q[1] * .6 + q[2] * .1, ...hex(skin)]; return out;
 }
 
 // Jobs, runnable on any thread.
 function runJob(j) {
   if (j.k === 'dojo') return buildFighter(j.t);
-  if (j.k === 'war') { const r = buildWarrior(j.t, j.o, j.h); if (!j.lods) return r; const l = j.lods.map(c => thin(r, c)); if (j.keep) { r.lods = l; return r; } l[0].lods = l.slice(1); return l[0]; }
+  if (j.k === 'war') { const r = buildWarrior(j.t, j.o, j.h, j.hi); if (!j.lods) return r; const l = j.lods.map(c => Object.assign(thin(r, c), { face: r.face })); if (j.keep) { r.lods = l; return r; } l[0].lods = l.slice(1); return l[0]; }
   if (j.k === 'hero') return buildHero(j.w);
   if (j.k === 'dragon') {
     const h = j.part ? .044 : .088;

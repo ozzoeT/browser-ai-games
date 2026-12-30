@@ -3,7 +3,7 @@
 // Every vertex learns its material and its place in metres (attribute aMt: u, v, material, chance), and twenty materials are
 // computed once on the graphics card into two texture arrays: colour + height, slope + roughness + cavity.
 // The ink look ignores all of this.
-const MT = { AUTO: 0, WOOL: 1, LEATHER: 2, MAIL: 3, LAMEL: 4, STEEL: 5, SKIN: 6, WOOD: 7, MASONRY: 8, ROCK: 9, PLASTER: 10, ROOF: 11, THATCH: 12, BARK: 13, TURF: 14, SOIL: 15, MUD: 16, COBBLE: 17, DRESSED: 18, FOLD: 19, RIPPLE: 20, DARK: 30, PAINT: 31, CARD: 34, INKONLY: 35, BLADE: 36, BODY: 40, FEATHER: 42 };
+const MT = { AUTO: 0, WOOL: 1, LEATHER: 2, MAIL: 3, LAMEL: 4, STEEL: 5, SKIN: 6, WOOD: 7, MASONRY: 8, ROCK: 9, PLASTER: 10, ROOF: 11, THATCH: 12, BARK: 13, TURF: 14, SOIL: 15, MUD: 16, COBBLE: 17, DRESSED: 18, FOLD: 19, RIPPLE: 20, DARK: 30, PAINT: 31, CARD: 34, INKONLY: 35, BLADE: 36, CAPE: 37, IRON: 38, BODY: 40, FEATHER: 42 };
 const MTL = [1, .24, .5, .224, .36, .7, .25, 1.1, 2.4, 1.8, 2.6, 1.6, 1.2, .9, 2.2, 2.4, 2.2, 1.7, 1.3, 1.1, 5]; // metres covered by one tile
 const GROVE = []; // trees standing on the field: [pine, x, z, scale]
 const MATTER = (() => {
@@ -25,7 +25,7 @@ const MATTER = (() => {
     for (let i = 0; i < p.count; i++) { q[0] = p.getX(i) * s[0]; q[1] = p.getY(i) * s[1]; q[2] = p.getZ(i) * s[2]; a[0] = Math.abs(n.getX(i)); a[1] = Math.abs(n.getY(i)); a[2] = Math.abs(n.getZ(i)); const w = a[1] >= a[0] && a[1] >= a[2] ? 1 : a[0] >= a[2] ? 0 : 2, r = w === long ? [w === 0 ? 1 : 0, w === 2 ? 1 : 2] : [3 - w - long, long]; if (w === 1 && long === 1) { r[0] = 0; r[1] = 2; } out.push(q[r[0]], q[r[1]]); }
     return out;
   };
-  const add = Batch.prototype.add, geo = Batch.prototype.geo; let seed = 1;
+  const add = Batch.prototype.add, geo = Batch.prototype.geo; let seed = 1; // aC2: a second dye, one per piece of cloth, for borders the first one can only blur
   Batch.prototype.add = function (g, o) { add.call(this, g, o); const m = which(o), t = uvs(g, o, m), r = o.arms ? Object.keys(ARMS).indexOf(o.arms[0]) :  (seed = seed * 16807 % 2147483647) / 2147483647, M = this.M || (this.M = []); for (let i = 0; i < t.length; i += 2) o.arms ? M.push(g.attributes.position.getX(i / 2) / o.arms[1] * .5 + .5, g.attributes.position.getY(i / 2) / o.arms[2] * .5 + .5, m, r) : M.push(t[i], t[i + 1], m, r); return this; };
   Batch.prototype.geo = function () { const g = geo.call(this); if (this.M) g.setAttribute('aMt', new THREE.BufferAttribute(new Float32Array(this.M), 4)); return g; };
 
@@ -33,10 +33,16 @@ const MATTER = (() => {
   const L3 = l => l.map(h => hex(h)), SK = L3([0xdac3a2, 0xc09a72, 0xc8a27c, 0xcaa884, 0xcfae88, 0xb88e64, 0xa87e56, 0x9a6a58, 0x8a5a48]), HA = L3([0x6b4a2a, 0xb98a4a, 0xb9853a, 0xc9a86a, 0x1e1a18, 0x5a4028, 0x17171c]), LE = L3([0x5a4634, 0x4e3a2a, 0x4b3c2e, 0x17171c]), EY = L3([0x111114]), near = (l, r, g, b) => { let m = 9; for (const c of l) m = Math.min(m, Math.abs(c[0] - r) + Math.abs(c[1] - g) + Math.abs(c[2] - b)); return m; };
   const old = toGeo; toGeo = (r, alt) => {
     const g = old(r, alt), n = r.P.length / 3, C = (alt || r).C, F = (alt || r).F, A = new Float32Array(n * 4);
-    for (let i = 0; i < n; i++) { const a = C[i * 3], b = C[i * 3 + 1], c = C[i * 3 + 2], hd = r.BI && (r.BI[i * 4] === 3 || r.BI[i * 4] === 2); A[i * 4 + 3] = .5; A[i * 4 + 2] = MT.BODY; if (F[i * 4 + 1] > .5) continue; if (hd && near(EY, a, b, c) < .004) A[i * 4 + 1] = -1; else if (near(SK, a, b, c) < .05) A[i * 4] = 1; else if (r.BI && r.BI[i * 4] === 3 && near(HA, a, b, c) < .03) A[i * 4] = -1; else if (near(LE, a, b, c) < .012) A[i * 4 + 1] = 1; }
+    for (let i = 0; i < n; i++) { const a = C[i * 3], b = C[i * 3 + 1], c = C[i * 3 + 2], hd = r.BI && (r.BI[i * 4] === 3 || r.BI[i * 4] === 2); A[i * 4 + 3] = r.face ? r.face[0] : .5; /* how high the head sits: the shader paints the eyes from there */ A[i * 4 + 2] = MT.BODY; if (F[i * 4 + 1] > .5) continue; if (hd && near(EY, a, b, c) < .004) A[i * 4 + 1] = -1; else if (r.face ? Math.abs(a - r.face[2]) + Math.abs(b - r.face[3]) + Math.abs(c - r.face[4]) < .03 || hd && near(SK, a, b, c) < .05 : near(SK, a, b, c) < .05) { A[i * 4] = 1; if (r.face && hd) A[i * 4 + 1] = Math.min(.45, r.face[1] * 1.6); } else if (r.BI && r.BI[i * 4] === 3 && near(HA, a, b, c) < .03) A[i * 4] = -1; else if (near(LE, a, b, c) < .012) A[i * 4 + 1] = 1; }
     g.setAttribute('aMt', new THREE.BufferAttribute(A, 4)); return g;
   };
-  const cloth = Cloth.prototype.color; Cloth.prototype.color = function (f) { cloth.call(this, f); const M = new Float32Array(this.n * this.m * 4); for (let i = 0; i < this.n; i++) for (let k = 0; k < this.m; k++) M.set([(k / (this.m - 1) - .5) * 2 * this.w * 1.2, -i * this.seg, MT.WOOL, .5], (i * this.m + k) * 4); this.geo.setAttribute('aMt', new THREE.BufferAttribute(M, 4)); };
+  // A mantle knows its border: the shader weaves it sharp, whatever the grid underneath. chance = dye (1 gold, 2 red, 3 a red cross) + 4 at the foot + 8 along the sides.
+  const cloth = Cloth.prototype.color; Cloth.prototype.color = function (f) {
+    cloth.call(this, f); const M = new Float32Array(this.n * this.m * 4), base = f(.12, .28), dif = c => Math.abs(c[0] - base[0]) + Math.abs(c[1] - base[1]) + Math.abs(c[2] - base[2]) > .02, lo = f(1, .5), sd = f(.5, 0), mid = f(.37, .5), wide = this.m > 2; let k = 0;
+    if (wide) { if (dif(mid)) k = 3; else if (dif(lo) || dif(sd)) k = ((dif(lo) ? lo : sd)[1] > .15 ? 1 : 2) + (dif(lo) ? 4 : 0) + (dif(sd) ? 8 : 0); }
+    for (let i = 0; i < this.n; i++) for (let q = 0; q < this.m; q++) { const u = q / (this.m - 1), t = i / (this.n - 1), e = i * this.m + q; M.set(wide ? [u * 2 - 1, t, MT.CAPE, k] : [(u - .5) * 2 * this.w * 1.2, -i * this.seg, MT.WOOL, .5], e * 4); if (wide) { this.F.setX(e, 0); } }
+    this.geo.setAttribute('aMt', new THREE.BufferAttribute(M, 4)); if (wide) { const B = new Float32Array(this.n * this.m * 3); for (let i = 0; i < B.length; i += 3) B.set(base, i); this.geo.setAttribute('aC2', new THREE.BufferAttribute(B, 3)); }
+  };
 
   /* ---------- the twenty materials ---------- */
   const GEN = `
