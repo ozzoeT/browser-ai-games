@@ -80,6 +80,17 @@ h2{margin:0 0 10px;color:var(--gold)}h3{margin:18px 0 8px;font-size:13px;letter-
 .chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{padding:7px 12px;font-size:13px}
 .battles{display:flex;flex-wrap:wrap;gap:6px}.battles button{padding:7px 11px;font-size:13px;min-width:40px}
 .battles button.done{border-color:#8fd18f}
+/* look selector: classic or cinematic */
+.looks{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-top:18px;font-family:Arial,sans-serif;font-size:12px;color:var(--mute)}
+.looks>span{letter-spacing:2px}.looks .chips{align-items:center}.looks .chips button{padding:6px 11px;font-size:13px}.looks .det{display:none}body.cine .looks .det{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#pause .looks{justify-content:center}
+#lookPill{position:fixed;right:14px;bottom:14px;padding:7px 13px;border-radius:99px;background:#120e0bcc;border:1px solid var(--line);color:var(--text);font:13px Arial,sans-serif;pointer-events:none;z-index:6}
+#lookVeil{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#0f0c09;color:var(--gold);font-size:22px;text-align:center;padding:20px;pointer-events:auto}
+#lookVeil div{width:min(280px,60vw);height:4px;border-radius:4px;background:#ffffff1c;overflow:hidden}#lookVeil i{display:block;height:100%;width:0;background:var(--gold);transition:width .4s}
+#lookVeil.hidden,#lookPill.hidden{display:none}
+body.film #menu{justify-content:flex-start;background:linear-gradient(90deg,#0b0805d9 0,#0b080599 34%,#0b080500 68%)}body.film #menu .panel{background:none;border-color:transparent;box-shadow:none;max-width:500px;margin:auto 0;margin-left:clamp(0px,3vw,60px)}
+body.film #menu h1{font-size:clamp(44px,6.4vw,84px);text-shadow:0 2px 0 #6b4512,0 6px 34px #000}body.film #menu .lead{color:#d9ccb8}
+@media (max-width:820px){body.film #menu{justify-content:center;align-items:flex-end;background:linear-gradient(0deg,#0b0805f2 0,#0b0805b0 55%,#0b080520 100%)}body.film #menu .panel{margin:0 auto}}
 #nextInfo{background:#120e0b88;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px;line-height:1.45}
 #nextInfo b{color:var(--gold)}
 #help .grid{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:14px;color:var(--mute)}#help .grid b{color:var(--text);white-space:nowrap}
@@ -102,6 +113,8 @@ kbd{font-family:Arial,sans-serif;background:#0005;border:1px solid var(--line);b
   <div id="fade"></div>
  </div>
  <div id="toast"></div>
+ <div id="lookVeil" class="hidden"><span>Preparing the battlefield…</span><div><i></i></div></div>
+ <div id="lookPill" class="hidden">Preparing the cinematic look…</div>
 
  <div id="menu" class="screen">
   <div class="panel">
@@ -109,6 +122,7 @@ kbd{font-family:Arial,sans-serif;background:#0005;border:1px solid var(--line);b
    <h1>Shield Brothers</h1>
    <p class="lead">Stand in the front rank with your squad. Raise your shield, lock it with your brothers, stab over the wall and push the enemy line back. Give orders to your men, pick a culture, earn silver and upgrade your warband between battles.</p>
    <div class="menuBtns"><button class="big" id="mCampaign">⚔ Campaign</button><button id="mSkirm">🏹 Skirmish</button><button id="mHelp">How to play</button></div>
+   <div class="looks"><span>LOOK</span><div class="chips" data-look></div><div class="det"><span>DETAIL</span><div class="chips" data-detail></div></div></div>
   </div>
  </div>
  <div id="camp" class="screen hidden">
@@ -145,6 +159,7 @@ kbd{font-family:Arial,sans-serif;background:#0005;border:1px solid var(--line);b
   <div class="panel" style="text-align:center;max-width:420px">
    <h2>Paused</h2>
    <div class="menuBtns" style="justify-content:center;flex-direction:column"><button class="big" id="pResume">Resume</button><button id="pHelp">How to play</button><button id="pRestart">Restart battle</button><button id="pLeave">Leave battle</button></div>
+   <div class="looks"><span>LOOK</span><div class="chips" data-look></div><div class="det"><span>DETAIL</span><div class="chips" data-detail></div></div></div>
   </div>
  </div>
  <div id="help" class="screen hidden">
@@ -1174,7 +1189,8 @@ function warCry(){if(!player||!player.alive||state.cryCd>0)return;state.cryCd=25
 
 /* ---------------- Demo battle behind the menu ---------------- */
 function demoBattle(){
- setupBattle({demo:true,biome:pick(['grass','autumn','snow','desert']),myCult:pick(CULTS),foeCult:pick(CULTS),allies:[['warrior',10],['levy',8],['archer',6]],enemies:[['warrior',10],['levy',8],['heavy',6]],myMods:{},foeMods:{},playerType:null});
+ const c=LOOK.want?LOOK.scene():{biome:pick(['grass','autumn','snow','desert']),myCult:pick(CULTS),foeCult:pick(CULTS)};
+ setupBattle({demo:true,...c,allies:[['warrior',10],['levy',8],['archer',6]],enemies:[['warrior',10],['levy',8],['heavy',6]],myMods:{},foeMods:{},playerType:null});
  for(const s of squads)s.order='advance';
 }
 
@@ -1276,24 +1292,43 @@ addEventListener('blur',()=>{keys.clear();lmb=rmb=false;});
  hold('tAtk',()=>{lmb=true;lmbDown=true;},()=>{if(lmb){lmb=false;lmbUp=true;}});hold('tBlk',()=>rmb=true,()=>rmb=false);hold('tShv',()=>shoveReq=true,()=>{});
  hold('tOrd',()=>{const L=['wall','follow','charge','hold'];const i=L.indexOf(player?player.sq.order:'wall');setOrder(L[(i+1)%4]);},()=>{});}
 
+/* ---------------- Look: classic, or cinematic (cine/*.js, fetched only when chosen) ---------------- */
+const LOOK={want:false,detail:-1,state:0, // state: 0 not loaded, 1 loading, 2 loaded, -1 not possible here
+ init(){let o={};try{o=JSON.parse(localStorage.getItem('shieldbros_look'))||{};}catch(e){}const q=/[?&]look=(\w+)/.exec(location.search),d=/[?&]detail=(\d)/.exec(location.search);
+  this.want=q?/^c(ine|2)/.test(q[1]):!!o.on;this.detail=d?Math.min(2,+d[1]):o.detail>=0?o.detail:-1;if(!renderer.capabilities.isWebGL2||!renderer.extensions.has('EXT_color_buffer_float')&&!renderer.extensions.has('EXT_color_buffer_half_float')){this.state=-1;this.want=false;}this.ui();if(this.want)this.load();},
+ save(){try{localStorage.setItem('shieldbros_look',JSON.stringify({on:this.want,detail:this.detail}));}catch(e){}},
+ ui(){document.body.classList.toggle('cine',this.want);if(!this.want)document.body.classList.remove('film');for(const el of document.querySelectorAll('.looks'))el.style.display=this.state<0?'none':'';
+  for(const el of document.querySelectorAll('[data-look]'))chips(el,[[false,'Classic'],[true,'Cinematic']],()=>this.want,v=>this.set(v));
+  for(const el of document.querySelectorAll('[data-detail]'))chips(el,[[-1,'Auto'],[0,'Low'],[1,'Medium'],[2,'High']],()=>this.detail,v=>{this.detail=v;this.save();if(this.state===2)SBC.detail(v);setTimeout(()=>this.ui());});},
+ set(v){if(this.state<0)return;this.want=v;this.save();setTimeout(()=>this.ui());if(v)this.load();else{if(window.SBC)SBC.live=false;$('lookPill').classList.add('hidden');$('lookVeil').classList.add('hidden');}},
+ load(){if(this.state)return;this.state=1;window.SBC=window.SBC||{};const L=['carve','matter','light','places','pose','cine'];let n=0;
+  for(const f of L){const s=document.createElement('script');s.src='cine/'+f+'.js';s.async=false;s.onload=()=>{if(++n===L.length&&this.state===1){this.state=2;SBC.detail(this.detail);}};s.onerror=()=>this.fail();document.head.appendChild(s);}},
+ fail(){if(this.state<0)return;this.state=-1;this.want=false;if(window.SBC)SBC.live=false;$('lookPill').classList.add('hidden');$('lookVeil').classList.add('hidden');this.ui();toast('The cinematic look cannot run here: back to classic');},
+ // the clash behind the menu: your culture against the next enemy of the campaign, on their ground, so that battle is ready early
+ scene(){const l=Math.min(prog.lvl||0,LEVELS.length-1),L=LEVELS[l];return{biome:L.biome,myCult:prog.cult,foeCult:L.foe,cineLevel:l};},
+ // true while a battle has to wait for its soldiers and its land
+ hold(){if(!this.want)return false;const r=this.state===2&&SBC.ready();if(!r&&this.state===2)SBC.ask();const b=state.mode==='battle'&&!r;document.body.classList.toggle('film',r);$('lookPill').classList.toggle('hidden',r||b);$('lookVeil').classList.toggle('hidden',!b);if(b)$('lookVeil').querySelector('i').style.width=Math.round((this.state===2?SBC.progress():.03)*100)+'%';return b;},
+ draw(dt,sdt,fp){if(!this.want||this.state!==2)return false;try{return SBC.frame(dt,sdt,fp);}catch(e){console.error(e);renderer.setRenderTarget(null);this.fail();return false;}}};
+
 /* ---------------- Main loop ---------------- */
 let last=performance.now(),uiT=0;
 function frame(now){
  requestAnimationFrame(frame);let dt=Math.min(.05,(now-last)/1000);last=now;state.time+=dt;
- const run=state.mode!=='battle'||!state.paused;let sdt=run?dt:0;
+ const hold=LOOK.hold(),run=!hold&&(state.mode!=='battle'||!state.paused);let sdt=run?dt:0;
  if(state.hitStop>0){state.hitStop-=dt;sdt*=.15;}
- if(state.mode==='battle'&&!state.paused&&state.deadT>=0){state.deadT+=dt;if(state.deadT>1.1)$('fade').style.opacity=.85;if(state.deadT>1.7){state.deadT=-1;onPlayerDown();}}
+ if(run&&state.mode==='battle'&&state.deadT>=0){state.deadT+=dt;if(state.deadT>1.1)$('fade').style.opacity=.85;if(state.deadT>1.7){state.deadT=-1;onPlayerDown();}}
  if(sdt>0){const steps=Math.max(1,Math.ceil(sdt/.02));for(let i=0;i<steps;i++)simulate(sdt/steps);}
  state.hurt=Math.max(0,state.hurt-dt*1.4);
  animate(sdt);updateParticles(sdt);fxUpdate(sdt,run?dt:0);updateCamera(dt);
  const fp=state.mode==='battle'&&player;if(fp)vmUpdate(dt);
  sun.position.copy(camera.position).addScaledVector(SUN_DIR,80);sun.position.y=Math.max(sun.position.y,30);sun.target.position.set(camera.position.x,0,camera.position.z);
  if(state.mode==='battle'){updateVitals();$('lockHint').classList.toggle('hidden',state.locked||isTouch||state.paused||state.endT>=0);uiT-=dt;if(uiT<=0){uiT=.12;updateHUD();}}
+ if(LOOK.draw(dt,sdt,fp&&player.alive))return;
  renderer.clear();renderer.render(scene,camera);
  if(fp&&player.alive){renderer.clearDepth();renderer.render(vmScene,vmCam);}
 }
-openMenu();requestAnimationFrame(frame);
+openMenu();LOOK.init();requestAnimationFrame(frame);
 window.__sb={setupBattle,standing,state,prog,soldiers:()=>soldiers,squads:()=>squads,player:()=>player,setOrder,startCampaignBattle,startSkirmish,setBiome,simulate,shove:()=>{shoveReq=true;},
- attack:()=>{lmbDown=true;},block:v=>{rmb=v;},turn,keys,openCamp,vm};
+ attack:()=>{lmbDown=true;},block:v=>{rmb=v;},turn,keys,openCamp,vm,cam,LOOK};
 </script>
 </body></html>
