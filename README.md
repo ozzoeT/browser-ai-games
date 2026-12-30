@@ -26,7 +26,7 @@ A webcam dance game where you repeat poses from memory to the beat, webcam table
 | City Rush | Sprint racing | 1 | [`city-rush/`](city-rush/) |
 | Iron Line | Medieval battle sandbox | 1 | [`iron-line/`](iron-line/) |
 | Skyflip | First-person rooftop parkour | 1 | [`skyflip/`](skyflip/) |
-| Shield Brothers | First-person shield wall battles | 1 | [`shield-brothers/`](shield-brothers/) |
+| Shield Brothers | First-person shield wall battles, in two looks: classic and cinematic | 1 | [`shield-brothers/`](shield-brothers/) |
 | Pop Gallery | First-person shooting gallery for kids | 1–2 (take turns) | [`pop-gallery/`](pop-gallery/) |
 | Abyss | Endless deep-sea swim | 1 | [`abyss/`](abyss/) |
 | Airtime | Motorbike stunt jumps, split-screen | 1–2 | [`airtime/`](airtime/) |

@@ -45,7 +45,7 @@ vec3 sky(vec3 d, float full){
     vec2 r = d.xz * k * vec2(1.1, 3.2) + 21.; float ci = smoothstep(.44, .86, sf(vec2(r.x * .7 + r.y * .35, r.y * 1.4))) * (1. - a) * smoothstep(.05, .3, d.y); c = mix(c, mix(uHor * 1.25, uGlow * .8, pow(s, 2.)), ci * .34);
   }
   if (full > .5) {
-    float m = smoothstep(.99986, .99992, s); c += uSunC * (uNight > .5 ? 3.4 : 26.) * m * (1. - .985 * cv_) * smoothstep(-.01, .02, d.y);
+    float m = smoothstep(.99965, .99994, s); m *= m; c += uSunC * (uNight > .5 ? 3.4 : 26.) * m * (1. - .985 * cv_) * smoothstep(-.01, .02, d.y);
     float a = atan(d.x, d.z) * 6.; for (int i = 0; i < 3; i++) { float f = float(i); float h = .070 - f * .020 + (sn(vec2(a * (1.1 + f * .9) + f * 31., f * 9.)) - .5) * (.066 - f * .012) + (sn(vec2(a * (5. + f * 4.) + f * 7., 3.)) - .5) * .012 + (sn(vec2(a * (34. + f * 20.), 8.)) - .5) * .0035 * f; vec3 hz = mix(uHor, uGlow, pow(sh, 3.) * .82); vec3 r = mix(vec3(.030, .040, .034) * (uHor + .15), hz, .80 - f * .17 + (.18 + f * .15) * smoothstep(.062, -.002, d.y)); c = mix(c, r, smoothstep(h + .0016, h - .0016, d.y)); }
   }
   if (d.y < 0.) { vec3 g = (uSunC * max(uSun.y, 0.) * .32 + mix(uHor, uZen, .5)) * vec3(.115, .110, .070); if (uSnow > .5) g *= 6.; if (full > .5) g = mix(g, mix(uHor, uGlow, pow(sh, 3.) * .82), .93); c = mix(c, g, full > .5 ? smoothstep(.0, -.004, d.y) : smoothstep(.02, -.08, d.y)); }
@@ -192,7 +192,7 @@ vec3 river(vec3 V, float dist){
 #else
   rf = env(R, .06);
 #endif
-  float so = shade(vW, vec3(0., 1., 0.)); vec3 amb = env(vec3(0., 1., 0.), 1.), sun = uSunC * max(uSun.y, .05) * so; vec2 bp = p + s * .05 * sh; uvs(bp * 2.6, dx * 2.6, dy * 2.6, 17); vec3 bed = mix(vec3(.15, .115, .070) * (.6 + .7 * sf(bp * 2.3)), g_c * .75, .65) * exp(-sh * vec3(3.4, 2.3, 2.7)); float cau = pow(1. - abs(sn(bp * 2.6 + s + t * .35) - sn(bp * 2.9 - s - t * .3)), 9.); vec3 body = bed * (amb + sun * (.55 + .8 * cau * smoothstep(.02, .2, sh))) + vec3(.018, .030, .023) * (1. - exp(-sh * 2.4)) * (amb + sun * .3);
+  float so = shade(vW, vec3(0., 1., 0.)); vec3 amb = env(vec3(0., 1., 0.), 1.), sun = uSunC * max(uSun.y, .05) * so; vec2 bp = p + s * .05 * sh; bp += (vec2(sf(bp * 2.1), sf(bp * 2.1 + 9.)) - .5) * .30; uvs(bp * 6.5, dx * 6.5, dy * 6.5, 17); vec3 bed = mix(vec3(.15, .115, .070) * (.6 + .7 * sf(bp * 2.3)), g_c * (.45 + .6 * sf(bp * 5.1 + 3.)), .42) * exp(-sh * vec3(3.4, 2.3, 2.7)); float cau = pow(1. - abs(sn(bp * 2.6 + s + t * .35) - sn(bp * 2.9 - s - t * .3)), 9.); vec3 body = bed * (amb + sun * (.55 + .8 * cau * smoothstep(.02, .2, sh))) + vec3(.018, .030, .023) * (1. - exp(-sh * 2.4)) * (amb + sun * .3);
   vec3 H = normalize(uSun + V); float al = .014 + .03 * smoothstep(10., 90., dist), sp = min(ggx(max(dot(N, H), 0.), sqrt(al)) * .25, 40.) * (.02 + .98 * pow(1. - max(dot(V, H), 0.), 5.)); vec3 o = mix(body, rf, F) + uSunC * sp * so * .9, fo = vec3(.62, .64, .63) * (.55 + .45 * n2) * (amb + uSunC * (.25 + .75 * max(uSun.y, 0.)) * so / 3.14159);
   for (int i = 0; i < 4; i++) { vec3 l = uPt[i].xyz - vW; float q2 = max(0., 1. - length(l) / (uPt[i].w + 1e-3)); o += uPc[i] * q2 * q2 * pow(max(dot(reflect(-V, N), normalize(l)), 0.), 30.) * 2.; }
   return mix(o, fo, foam);
