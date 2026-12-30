@@ -17,7 +17,7 @@ STYLE.bow = spread(WARRIORS.saxon, {
 const POLEARM = { fork: 1, daneaxe: 1, bill: 1, spear: 1 };
 function fieldPoses(id) {
   const S = STYLE[id], C = CLIPS[id][0], P = o => comp(o, S.b, 0), pole = POLEARM[S.weapon], two = !!S.two, sh = !!S.shield, stand = { p: [0, -.03, 0], r: [.03, -.1, 0], c: [0, 0, 0], rf: [-.1, 0, -.1], lf: [.09, 0, .1] };
-  C.carry = P({ ...stand, g: 0, R: pole ? [-.36, -.42, .3] : [-.3, -.72, .3], W: pole ? [-.04, 1, .06] : [.06, -.42, .9], ...(sh ? { L: [.24, -.5, .3], N: [-.75, .02, .66] } : S.off ? {} : { L: [.22, -.78, .12] }) });
+  C.carry = P({ ...stand, g: 0, R: pole ? [-.52, -.42, .27] : [-.34, -.7, .3], W: pole ? [.1, 1, .1] : [-.02, -.42, .9], ...(sh ? { L: [.24, -.5, .3], N: [-.75, .02, .66] } : S.off ? {} : { L: [.22, -.78, .12] }) });
   const low = { p: [0, -.19, .04], r: [.1, -.2, 0], c: [.05, 0, 0], rf: [-.14, 0, -.36], lf: [.09, 0, .34] };
   C.wall = P(sh ? { ...low, L: [.05, -.1, .62], N: [-.05, .04, 1], ...(S.weapon === 'spear' ? { R: [-.42, .34, .02], W: [.05, -.1, 1] } : { R: [-.5, .28, .06], W: [.05, .8, .5] }) } : two ? { ...low, g: 1 } : { ...low });
   C.roof = P(sh ? { ...low, p: [0, -.3, .02], h: [.2, 0, 0], L: [.12, .56, .46], N: [0, .86, .5], R: [-.4, -.3, .2], W: pole ? [0, .5, .9] : [0, .3, .9] } : { ...low, p: [0, -.42, .02], r: [.3, -.2, 0], h: [.35, 0, 0] });
@@ -86,6 +86,7 @@ function makeBody(aid, role) {
   return CROWD.take(`${gk}|${st}|${A.arms}|${hero ? 1 : 0}`, () => {
     const rig = new WRig(sk, 0, S), look = { rim: 0, id: Math.random(), flash: 0, dis: 0 }, W = { rim: 0, id: Math.random(), dis: 0 }, G = GEOS[gk], sk0 = G.map(g => GFX.mesh(INK, g, look, { skin: rig.sk })), wp = GFX.mesh(INK, gear('w-' + S.weapon, () => weaponGeo(S.weapon)), W), of = S.off ? GFX.mesh(INK, gear('w-' + S.off, () => weaponGeo(S.off)), W) : null;
     const own = hero && S.shield, sh = own ? [GFX.mesh(INK, gear('s-' + aid, () => shieldGeo(aid, ...S.shield)), W)] : S.shield ? [1, 2].map(l => GFX.mesh(INK, armyShield(A, st, l), W)) : [], bk = hero && S.back ? GFX.mesh(INK, gear('b-' + aid, () => shieldGeo(aid, ...S.back)), W) : null;
+    if (S.shield) { const rd = A.shape === 'round'; rig.carry(gk, ...(own ? S.shield : [A.shape, rd ? .3 : A.shape === 'kite' ? .27 : .25, rd ? .3 : A.shape === 'kite' ? .5 : .43])); }
     return { gk, rig, st: look, wst: W, sk: sk0, wp, of, sh, bk, style: st, parts: [...sk0, wp, ...(of ? [of] : []), ...sh, ...(bk ? [bk] : [])], lod: -2, armed: 1, shield: 1, nock: 1,
       show(l) { // -1 hides
         const key = l * 16 + this.armed * 4 + this.shield * 2 + this.nock; if (key === this.vis) return; this.vis = key; this.lod = l; const n = this.sk.length; this.sk.forEach((m, i) => { m.visible = l >= 0 && i === Math.min(l, n - 1); m.layers[l < 2 ? 'enable' : 'disable'](1); }); this.wp.visible = l >= 0 && !!this.armed && (this.style !== 'bow' || !!this.nock); if (this.of) this.of.visible = l >= 0; this.sh.forEach((m, i) => { m.visible = l >= 0 && !!this.shield && (this.sh.length < 2 || i === (l > 1 ? 1 : 0)); }); if (this.bk) this.bk.visible = l >= 0; },

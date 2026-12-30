@@ -28,8 +28,8 @@ class Man {
     let rate = 14, hold = null, m = this.clip;
     if (this.state === 'idle') {
       if (this.dg > 0) { this.dg -= dt; const c = .26, q = .966 * this.dgs, x = this.wx, z = this.wz; this.wx = x * c - z * q; this.wz = z * c + x * q; } const k = 1 - Math.exp(-dt * (this.role === 'hero' ? 12 : 8)); this.vx += (this.wx - this.vx) * k; this.vz += (this.wz - this.vz) * k; this.x += this.vx * dt; this.z += this.vz * dt; this.turn(this.face, dt, this.role === 'hero' ? 13 : 7);
-      const v = Math.hypot(this.vx, this.vz), s = Math.sin(this.yaw), c = Math.cos(this.yaw), B = this.locked ? this.roof ? C.roof : C.wall : this.gd ? C.guard.keys[0][1] : this.cow ? C.cower : v > 3.1 || !this.hot ? C.carry : null; if (B) _tp.set(B); else sampleClip(_tp, C.idle, this.clock % C.idle.len);
-      this.rig.loco(T, _tp, (this.vx * c - this.vz * s) / sc, (this.vx * s + this.vz * c) / sc, dt, 5.6); if (this.gd || this.locked) { T[3] = _tp[3] + (T[3] - _tp[3]) * .3; for (let i = 12; i < 21; i++) T[i] = _tp[i]; rate = 24; }
+      const v = Math.hypot(this.vx, this.vz), s = Math.sin(this.yaw), c = Math.cos(this.yaw), B = this.locked ? this.roof ? C.roof : C.wall : this.gd ? C.guard.keys[0][1] : this.cow ? C.cower : (this.car = v > (this.car ? 2.5 : 3.2)) || !this.hot ? C.carry : null; if (B) _tp.set(B); else sampleClip(_tp, C.idle, this.clock % C.idle.len);
+      const X = this.rx === undefined ? this.vx : this.rx, Z = this.rz === undefined ? this.vz : this.rz; this.rig.loco(T, _tp, (X * c - Z * s) / sc, (X * s + Z * c) / sc, dt); this.rig.brace = this.gd || this.locked; if (this.rig.brace) rate = 24;
     } else {
       this.vx *= Math.exp(-dt * 10); this.vz *= Math.exp(-dt * 10);
       if (this.state === 'atk') { const h0 = m.hits[0]; this.at += dt * (this.at < h0.t ? this.wr : 1); if (this.mark && this.at < h0.t * .75) this.turn(yawTo(this, this.mark), dt, this.role === 'hero' ? 22 : 8); sampleClip(T, m, this.at); rate = this.wr < .9 && this.at < h0.t * .8 ? 26 : 58; hold = track(m.rt, this.at); this.strike(dt, m); if (this.state === 'atk' && this.at > m.d) { this.rest(); this.go('idle'); } }
@@ -46,9 +46,10 @@ class Man {
     }
     if (this.kx || this.kz) { const e = Math.exp(-dt * 7); this.x += this.kx * dt; this.z += this.kz * dt; this.kx *= e; this.kz *= e; if (Math.abs(this.kx) + Math.abs(this.kz) < .05) this.kx = this.kz = 0; if (this !== hero && this.over()) return this.plunge(); }
     if (this.state !== 'fly' && this.state !== 'sink') { if (FL.fix(this, .34) && this.state === 'idle') this.stuck = (this.stuck || 0) + dt; else this.stuck = Math.max(0, (this.stuck || 0) - dt * 2); if (this.stuck > .3 && this !== hero && !this.locked && !(this.dg > 0) && Math.hypot(this.wx, this.wz) > 1) { this.dgs = this.dgs ? -this.dgs : this.side; this.dg = .6 + Math.random() * .9; this.stuck = 0; } } if (this.state !== 'sink') this.y += (FL.H(this.x, this.z) - this.y) * Math.min(1, dt * 16);
+    const jx = this.x - this.lx, jz = this.z - this.lz, far = !(Math.hypot(jx, jz) < 12 * dt) || dt <= 0; this.rx = far ? undefined : jx / dt; this.rz = far ? undefined : jz / dt; this.lx = this.x; this.lz = this.z; // feet walk the ground really covered: a man held up by a wall or a comrade does not run on the spot
     if (hold) this.rot = hold.slice(); else { const k = Math.exp(-dt * 16); for (let i = 0; i < 4; i++) { if (i < 3) this.rot[i] = angd(0, this.rot[i]); this.rot[i] *= k; } }
     // far men are drawn at half the rhythm
-    const c = GFX.cam.position, D = Math.hypot(this.x - c.x, this.z - c.z); this.D = D; this.skip = (this.skip || 0) + dt; this.seat(); if (D > 24 && (GAME.fr + this.n) % 2 && this.state !== 'fly') return; this.rig.drive(T, this.skip, rate); this.skip = 0;
+    const c = GFX.cam.position, D = Math.hypot(this.x - c.x, this.z - c.z); this.D = D; this.skip = (this.skip || 0) + dt; this.seat(); if (D > 24 && (GAME.fr + this.n) % 2 && this.state !== 'fly') return; this.rig.far = D > 14; this.rig.drive(T, this.skip, rate); this.skip = 0;
     this.b.show(this === hero ? 0 : GAME.lowfx ? D < 3.4 ? 0 : D < 10 ? 1 : 2 : D < 7 ? 0 : D < 17 ? 1 : 2); this.b.arms(); if (this.str) this.cloth(dt);
   }
   over() { const D = FL.deck; return D && Math.abs(this.z) < D.z - .3 && Math.abs(this.x) > D.x + .05 && Math.abs(this.x) < D.x + 3 && (this.state === 'fly' || FL.gap(this.z + Math.sign(this.x))); }
@@ -108,8 +109,8 @@ class Man {
   launch(d, h, sp) { if (this.state === 'sink') return; this.yaw = Math.atan2(-d.x, -d.z); this.go('fly', this.C.re.fly); this.flyH = h; this.flyT = .44 + h * .4; this.fx = d.x * sp; this.fz = d.z * sp; this.kx = this.kz = 0; this.gd = 0; this.tok = 0; }
   stagger(t) { if (down(this)) return; this.go('stun', this.C.re.stun); this.stun = t; this.tok = 0; this.gd = 0; }
   shove(d, v) { this.kx = d.x * v; this.kz = d.z * v; }
-  cloth(dt) { const t = U.uT.value; fwd(this.yaw, _bz).negate(); _sd.set(-_bz.z, 0, _bz.x); const w = V3(this.x - (this.px === undefined ? this.x : this.px), 0, this.z - (this.pz === undefined ? this.z : this.pz)); this.px = this.x; this.pz = this.z; if (w.length() > .5) w.set(0, 0, 0); for (const c of this.str) { if (c.init) for (let i = 1; i < c.n; i++) c.p[i].addScaledVector(w, .05); // the air is carried along, or a run would hold the cloak out like a board
-      const a = V3().copy(c.off).applyMatrix4(this.rig.bones[c.bone].matrixWorld); c.step(dt, a, _bz, _sd, t, this.y + .06); } }
+  cloth(dt) { const t = U.uT.value; fwd(this.yaw, _bz).negate(); _sd.set(-_bz.z, 0, _bz.x); const w = V3(this.x - (this.px === undefined ? this.x : this.px), 0, this.z - (this.pz === undefined ? this.z : this.pz)); this.px = this.x; this.pz = this.z; if (w.length() > .5) w.set(0, 0, 0); for (const c of this.str) { if (c.init) for (let i = 1; i < c.n; i++) c.p[i].addScaledVector(w, .05); if (c.pin && c.init) { const q = .0034 * Math.min(1, w.length() / Math.max(dt, .001) / 5); for (let i = c.pin + 1; i < c.n; i++) c.p[i].addScaledVector(_bz, q * Math.min(1, dt * 60)); } // the air is carried along, or a run would hold the cloak out like a board
+      const a = V3().copy(c.off).applyMatrix4(this.rig.bones[c.bone].matrixWorld); if (c.pin && c.init) for (let i = 1; i <= c.pin; i++) { c.p[i].set(c.off.x, c.off.y - i * c.seg, -.165 - .015 * i).applyMatrix4(this.rig.bones[c.bone].matrixWorld); c.o[i].copy(c.p[i]); } c.step(dt, a, _bz, _sd, t, this.y + .06); } }
 }
 // The loose cloth of the hero, cut as in the duels.
 const MANTLE = { norman: 'blue', varangian: 'red', saxon: 'green', castilian: 'cream', templar: 'cream', lombard: 'red', saracen: 'green', almogavar: 'red' };
@@ -118,7 +119,7 @@ function dressHero(h) {
   h.str = LOOSE[id].filter(l => !l[7]).concat([[2, [0, .2, -.17], 10, .108, .235, MANTLE[id], 1.5, 1]]).map(([b, o, n, seg, wd, dye, tp, cape]) => { // every hero wears a mantle: it is what you follow through the press
     const c = new Cloth(n, seg, wd, cape ? 21 : 2); c.wf = t => 1 + (tp - 1) * t; if (cape) { c.fold = fold; c.hem = u => Math.abs(Math.sin(u * 7)) * .03; } const cc = DYE[dye], ed = id === 'castilian' ? RED : GOLD;
     c.color(!cape ? t => t > .93 ? cc : cc : id === 'templar' ? (t, u) => Math.abs(u - .5) < .07 && t > .2 && t < .62 || Math.abs(t - .37) < .07 && Math.abs(u - .5) < .27 ? RED : cc : (t, u) => t > .86 || Math.abs(u - .5) > .44 ? ed : cc);
-    c.mesh = GFX.mesh(INK, c.geo, { rim: 0, id: .61 }, { dbl: 1 }); c.bone = b; c.off = V3(...o); return c;
+    c.mesh = GFX.mesh(INK, c.geo, { rim: 0, id: .61 }, { dbl: 1 }); c.bone = b; c.off = V3(...o); if (cape && h.S.back) { c.pin = 5; c.fold = (t, u) => fold(t, u) * soft(t, .42, .85); } return c; // a shield slung on the back holds the mantle under it
   }); h.acc = lin(WARRIORS[id].acc).toArray(); h.rb = 0;
 }
 
