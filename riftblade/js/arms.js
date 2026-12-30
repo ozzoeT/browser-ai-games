@@ -36,11 +36,11 @@ function shieldGeo(id, shape, w, h, boss, NU = 58) {
   const B = new Batch(), NV = Math.round(58 * h / w), hw = SHAPE[shape], P = [], Q = [], I = [], bend = shape === 'round' ? .16 : .55;
   const face = (s, off) => { const g = new THREE.BufferGeometry(); P.length = Q.length = I.length = 0; for (let j = 0; j <= NV; j++) { const v = Math.sin((j / NV - .5) * Math.PI), r = Math.max(.004, hw(v)) * w; for (let i = 0; i <= NU; i++) { const x = (i / NU * 2 - 1) * r; P.push(x, v * h, off - bend * x * x / w * .9 - (shape === 'round' ? bend * v * v * h : 0)); const n = V3(2 * bend * x / w * .9, shape === 'round' ? 2 * bend * v : 0, 1).normalize().multiplyScalar(s); Q.push(n.x, n.y, n.z); if (i < NU && j < NV) { const a = j * (NU + 1) + i, b = a + NU + 1; s > 0 ? I.push(a, a + 1, b, a + 1, b + 1, b) : I.push(a, b, a + 1, a + 1, b, b + 1); } } }
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(Q), 3)); g.setIndex(I.slice()); return g; };
-  B.add(face(1, .012), { c: (x, y) => hex(ARMS[id](x / w, y / h)), id: .31 }); B.add(face(-1, -.012), { c: (x, y) => Math.abs(x) < .02 || Math.abs(y - .05) < .025 ? hex(PIG.leather) : lerp3(hex(PIG.wood), hex(0x4c3826), .5 + .5 * Math.sign(Math.sin(x * 60))), id: .5 });
+  B.add(face(1, .012), { mt: 31, arms: [id, w, h], c: (x, y) => hex(ARMS[id](x / w, y / h)), id: .31 }); B.add(face(-1, -.012), { mt: 7, c: (x, y) => Math.abs(x) < .02 || Math.abs(y - .05) < .025 ? hex(PIG.leather) : lerp3(hex(PIG.wood), hex(0x4c3826), .5 + .5 * Math.sign(Math.sin(x * 60))), id: .5 });
   const rim = []; for (let i = 0; i <= 44; i++) { const a = i / 44 * Math.PI * 2, v = Math.cos(a), x = Math.sign(Math.sin(a)) * Math.max(.004, hw(v)) * w * (i % 44 && i !== 22 ? 1 : hw(v)); rim.push([x, v * h, -bend * x * x / w * .9 - (shape === 'round' ? bend * v * v * h : 0)]); }
   for (let i = 0; i < 44; i++) B.tube([rim[i], rim[i + 1]], .013, .013, PIG.leather, { seg: 1, n: 6, id: .4 });
   if (boss) { B.add(new THREE.SphereGeometry(1, 18, 9, 0, 6.2832, 0, 1.5708), { p: [0, shape === 'round' ? 0 : .12, .012], r: [1.5708, 0, 0], s: [boss, boss * .8, boss], c: PIG.steel, kind: 1, id: .7 }); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; B.sph(Math.cos(a) * boss * 1.25, (shape === 'round' ? 0 : .12) + Math.sin(a) * boss * 1.25, .012, .009, PIG.gold, { lo: 1, kind: 1 }); } }
-  return B.geo();
+  const g = B.geo(); if (window.FIELD) g.translate(0, 0, .05); return g; // clear of the fist
 }
 // The same arms as a picture for cards and bars.
 function crest(id, px = 132) {
@@ -51,7 +51,7 @@ function crest(id, px = 132) {
 
 /* ---------- weapons: along +y from the grip, cutting edge on +x ---------- */
 function weaponGeo(k) {
-  const B = new Batch(), P = PIG, sh = p => { const s = new THREE.Shape(); p.forEach((q, i) => i ? s.lineTo(...q) : s.moveTo(...q)); return s; }, ext = (s, d, b) => { const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 1, curveSegments: 10 }); g.translate(0, 0, -d / 2); return g; }, wrap = (y0, h, c1, c2, r = .018) => B.cyl(0, y0, 0, r, r, h, (x, y) => hex(Math.sin(y * 190) > 0 ? c1 : c2), { n: 8, hs: 14 });
+  const B = new Batch(), P = PIG, sh = p => { const s = new THREE.Shape(); p.forEach((q, i) => i ? s.lineTo(...q) : s.moveTo(...q)); return s; }, ext = (s, d, b) => { const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 1, curveSegments: 10 }); g.translate(0, 0, -d / 2); return g; }, wrap = (y0, h, c1, c2, r = .018) => B.cyl(0, y0, 0, r, r, h, (x, y) => hex(Math.sin(y * 190) > 0 ? c1 : c2), { mt: 2, n: 8, hs: 14 });
   if (k === 'sword') {
     const L = .84; B.add(ext(sh([[-.029, .07], [.029, .07], [.02, L * .82], [0, L], [-.02, L * .82]]), .003, .004), { c: 0xe6e7e8, kind: 1 }); B.box(0, .07 + L * .32, 0, .011, L * .6, .013, 0x6d6f76, { kind: 1 });
     B.add(ext(sh([[-.125, .055], [-.11, .036], [.11, .036], [.125, .055], [.12, .068], [-.12, .068]]), .02, .004), { c: P.gold, kind: 1 }); wrap(-.075, .115, P.red, P.ink); B.sph(0, -.1, 0, 1, P.gold, { s: [.043, .03, .02], kind: 1 });
